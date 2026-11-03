@@ -44,7 +44,8 @@ async function screenshot(path) {
 }
 try {
   console.log('Loading progression production build…');
-  await page.goto(`${base}?q=low&touch=0&harness=1&verify=1`, { waitUntil: 'domcontentloaded' });
+  // Start with production pointer-lock behavior; harness=1 deliberately disables it.
+  await page.goto(`${base}?q=low&touch=0&verify=1`, { waitUntil: 'domcontentloaded' });
   await ready(); await page.locator('.title .go').click(); await finishPages();
   await button('到目标附近').click(); await page.keyboard.press('x');
   await button('继续').click(); await button('继续').click();
@@ -83,7 +84,10 @@ try {
   await page.keyboard.press('g');
   await page.waitForFunction(() => !!document.pointerLockElement);
   // The remaining deterministic fixtures use the QA toolbar, which needs a cursor.
-  await page.evaluate(() => window.__full.game.input.exitLock());
+  await page.evaluate(() => {
+    const input = window.__full.game.input;
+    input.pointerLock = false; input.onUnlock = () => {}; input.exitLock();
+  });
   await page.waitForFunction(() => !document.pointerLockElement);
   // Passive fixtures use the real E/kill paths, then restore the earned build.
   await page.evaluate(() => { const g = window.__full.game; g.swordBuild.levels.set('qi', 2); g.player.gainFocus(100); });
