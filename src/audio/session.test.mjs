@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createAudioSession } from './session.js';
 import { createDirector } from './audio.js';
+import { createEngine } from './engine.js';
+import { step } from './sfx.js';
 
 function context() {
   return { state: 'suspended', resumes: 0, closes: 0,
@@ -71,4 +73,52 @@ test('synthetic crowd calls are opt-in and never build an unwanted voice choir',
   const d = createDirector(E, {}, {}, {}, { voices: false });
   d.handle('crowd', { calm: 1, panic: 1, scream: 1 });
   assert.equal(d.crowd.built, false);
+});
+
+// Enforce the WebAudio scheduling contract while exercising the actual engine and footstep graph.
+function schedulingContext() {
+  const calls = [];
+  const at = time => {
+    if (time < 0 || !Number.isFinite(time)) throw new RangeError(`negative audio time: ${time}`);
+  };
+  const param = () => ({ value: 0,
+    setValueAtTime(value, time) { at(time); calls.push(['param', time, value]); },
+    linearRampToValueAtTime(value, time) { at(time); calls.push(['param', time, value]); },
+    exponentialRampToValueAtTime(value, time) { at(time); calls.push(['param', time, value]); },
+    setTargetAtTime(value, time) { at(time); calls.push(['param', time, value]); },
+    cancelScheduledValues(time) { at(time); },
+  });
+  const node = () => ({
+    connect(target) { return target; }, disconnect() {},
+    ...Object.fromEntries(['gain', 'frequency', 'Q', 'threshold', 'knee', 'ratio', 'attack', 'release', 'delayTime', 'playbackRate', 'pan'].map(key => [key, param()])),
+    start(time, offset = 0) { at(time); at(offset); calls.push(['start', time]); },
+    stop(time) { at(time); calls.push(['stop', time]); },
+    getFloatTimeDomainData(data) { data.fill(0); },
+  });
+  return {
+    calls, currentTime: 0, sampleRate: 8000, destination: node(),
+    ...Object.fromEntries(['Gain', 'DynamicsCompressor', 'BiquadFilter', 'Analyser', 'Delay', 'Convolver', 'ChannelMerger', 'BufferSource', 'Oscillator', 'StereoPanner', 'WaveShaper'].map(type => [`create${type}`, node])),
+    createBuffer(channels, length, sampleRate) {
+      const data = Array.from({ length: channels }, () => new Float32Array(length));
+      return { duration: length / sampleRate, getChannelData: channel => data[channel] };
+    },
+  };
+}
+
+test('grass footsteps at context unlock never schedule negative source or envelope times', () => {
+  for (const time of [0, .010666666666666666, .04]) {
+    const ctx = schedulingContext(), E = createEngine(ctx);
+    ctx.currentTime = time;
+    assert.doesNotThrow(() => step(E, time, { speed: 5, road: false }));
+    const sources = ctx.calls.filter(([kind]) => kind === 'start');
+    assert.equal(sources.at(-1)[1], Math.max(0, time - .04));
+    assert.ok(ctx.calls.some(([kind, at, value]) => kind === 'param' && at === sources.at(-1)[1] && value === 0), 'the rustle envelope must share the source start');
+  }
+});
+
+test('scheduled footsteps preserve the forty millisecond lead for offline or future audio', () => {
+  const ctx = schedulingContext(), E = createEngine(ctx);
+  step(E, 3, { speed: 5, road: false });
+  assert.equal(ctx.calls.filter(([kind]) => kind === 'start').at(-1)[1], 2.96);
+  assert.ok(ctx.calls.some(([kind, at, value]) => kind === 'param' && at === 2.96 && value === 0));
 });

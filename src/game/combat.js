@@ -205,7 +205,7 @@ export class Combat {
     }
     // enemy guard
     if (e.guarding && facing && s.kind !== 'special') {
-      const broke = e.onBlocked(s.posture * (heavy ? 1.7 : 1.1) * (s.riposte ? 1.4 : 1), dirX, dirZ);
+      const broke = e.onBlocked(s.posture * (heavy ? 1.7 : 1.1), dirX, dirZ);
       this.clash(point, heavy ? 1.2 : 0.8, tan);
       P.gainFocus(FEEL.focus.block);
       if (broke) { this.hitstop(0.08); this.game.camera.shake(0.35); }
@@ -227,17 +227,18 @@ export class Combat {
       return;
     }
     const staggered = e.state === 'stagger';
-    const damage = s.damage * (staggered ? (e.boss ? 1.2 : 1.5) : 1) * (e.boss && s.kind === 'special' ? 0.5 : 1);
+    const counter = s.kind !== 'special' && this.confirmCounter(P, s, e, point);
+    const damage = s.damage * (counter ? 1.35 : 1) * (staggered ? (e.boss ? 1.2 : 1.5) : 1) * (e.boss && s.kind === 'special' ? 0.5 : 1);
     // which side the edge came from (his right = +1) and whether it took him high: they pick the reaction
     const side = Math.abs(tan.x * Math.cos(e.yaw) - tan.z * Math.sin(e.yaw)) > 0.35 ? Math.sign(tan.x * Math.cos(e.yaw) - tan.z * Math.sin(e.yaw)) : 0;   // tan·right < 0: travelling to his left
     const high = part === 'head' || point.y > e.pos.y + 1.5;
     const floor = LAUNCHERS.has(P.clip) && !e.shieldUp;
-    const res = e.onHit({ damage, posture: s.posture, dirX, dirZ, heavy, knock: heavy ? 5.6 : s.kind === 'thrust' ? 4 : 3.0, side, high, floor });
+    const res = e.onHit({ damage, posture: s.posture * (counter ? 1.6 : 1), dirX, dirZ, heavy, knock: heavy ? 5.6 : s.kind === 'thrust' ? 4 : 3.0, side, high, floor });
     const kill = res === 'kill';
     P.gainFocus(heavy ? FEEL.focus.heavy : s.kind === 'thrust' ? FEEL.focus.thrust : FEEL.focus.light);
     const combo = this.countHit();
     bus.emit('enemy:hit', { id: e.id, pos: point.clone(), dir: { x: tan.x, y: tan.y, z: tan.z }, damage: Math.round(damage), kill, part,
-      hp: e.hp, max: e.maxHp, kind: e.kind, heavy, result: res, combo });
+      hp: e.hp, max: e.maxHp, kind: e.kind, heavy, result: res, combo, counter: !!counter });
     // a brief warm rim of light, not a white-out (the flash is emissive × 2.5 in the character material)
     try { e.ch.flash(0xffd2a8, heavy ? 0.55 : 0.36); } catch { /* optional */ }
     const big = heavy || LAUNCHERS.has(P.clip);
@@ -245,6 +246,17 @@ export class Combat {
     if (kill) this.kill(e, point, tan, { launch: big ? (e.boss ? 3 : 5.2) : 1.4 });
     else if (big && res === 'react' && !e.boss) e.launch(e.kind === 'bandit_heavy' ? 1.2 : 1.8);   // lifted off his feet
     g.log('hit', e.id, `${Math.round(damage)}${kill ? ' KILL' : ''} ${res}`);
+  }
+
+  /** Resolve once at contact, so missed swings and expired startup cannot cash in a counter. */
+  confirmCounter(P, strike, enemy, point, execute = false) {
+    if (!enemy?.alive || !enemy.active) return false;
+    const source = P.claimCounter(strike);
+    if (!source) return false;
+    P.gainFocus(12);
+    bus.emit('player:counter', { id: enemy.id, pos: point.clone(), source, execute });
+    this.game.log('COUNTER', enemy.id, source);
+    return true;
   }
 
   /** Hits in a row (a gap over COMBO_GAP sim seconds, or getting hurt, resets). Emits 'player:combo'. */
@@ -278,7 +290,7 @@ export class Combat {
     if (guarding && !s.unblockable) {
       const perfect = P.state === 'parry' || g.player.clock - P.blockPressT <= FEEL.parryWindow;
       if (perfect) return this.perfectParry(P, e, point, tan);
-      const broke = P.addPosture(s.posture * 0.8);
+      const broke = P.addPosture(s.posture * 0.8 * (1 - .2 * (g.swordBuild?.level('guard') ?? 0)));
       if (broke) P.onGuardBreak(dirX, dirZ); else { P.onBlocked(); P.applyKnock(dirX, dirZ, 1.4); }
       this.clash(point, 0.9, tan);
       P.gainFocus(FEEL.focus.block);
@@ -307,7 +319,7 @@ export class Combat {
 
   perfectParry(P, e, point, tan) {
     const dx = e.pos.x - P.pos.x, dz = e.pos.z - P.pos.z, n = Math.hypot(dx, dz) || 1;
-    P.onParry();
+    P.onParry(e);
     e.onParried(dx / n, dz / n);
     P.gainFocus(FEEL.focus.parry);
     // spark star + white-hot flash, slow-mo pulse, micro-zoom
@@ -599,6 +611,7 @@ export class Combat {
   awardEvade(P, id, arrow = false) {
     if (P.state !== 'dodge' || P.clipT >= .2 || P.perfectEvade) return;
     P.perfectEvade = true;
+    P.openCounter('evade', this.game.enemies.find(e => e.id === id) ?? null);
     this.slowmo(0.55, 0.12, 0.03, 0.25);
     bus.emit('player:evade', { id, perfect: true, arrow });
   }
@@ -614,8 +627,8 @@ export class Combat {
       const perfect = P.state === 'parry' || P.clock - P.blockPressT <= FEEL.parryWindow;
       // a turned arrow: sparks off the blade, a breath of slow-mo; a blocked one only costs posture
       this.clash(point, perfect ? 1.3 : 0.7, tan);
-      if (perfect) { P.gainFocus(FEEL.focus.parry * 0.6); this.slowmo(0.4, 0.25, 0.03, 0.25); bus.emit('player:parry', { perfect: true, pos: point, arrow: true }); g.log('PARRY', 'arrow'); }
-      else { const broke = P.addPosture(10); if (broke) P.onGuardBreak(dirX / n, dirZ / n); g.log('block', 'arrow'); }
+      if (perfect) { P.openCounter('parry', a.owner); P.gainFocus(FEEL.focus.parry * 0.6); this.slowmo(0.4, 0.25, 0.03, 0.25); bus.emit('player:parry', { perfect: true, pos: point, arrow: true, id: a.owner.id }); g.log('PARRY', 'arrow'); }
+      else { const broke = P.addPosture(10 * (1 - .2 * (g.swordBuild?.level('guard') ?? 0))); if (broke) P.onGuardBreak(dirX / n, dirZ / n); g.log('block', 'arrow'); }
       return;
     }
     if (P.invulnerable) return;
@@ -632,13 +645,15 @@ export class Combat {
   }
 
   // ------------------------------------------------------------------------------------------ execution
-  /** 处决: the blade goes in (player's 'stab' event). Grunts die; the master loses a third of his life. */
+  /** 处决: grunts die; a master loses a third of his life, enhanced by a confirmed counter. */
   executeStab(P, e) {
     const g = this.game;
-    if (!e?.active) return;
+    if (!e?.active || !e.alive) return;
     const point = e.chest(new THREE.Vector3());
     const tan = P.forward(new THREE.Vector3());
-    const lethal = !e.boss || e.hp <= e.maxHp * 0.34;
+    const counter = this.confirmCounter(P, P.execCounter, e, point, true);
+    const damage = e.maxHp * 0.33 * (counter ? 1.35 : 1);
+    const lethal = !e.boss || e.hp <= e.maxHp * 0.34 * (counter ? 1.35 : 1);
     this.vfx?.blood?.(point, tan, 2.4, false);
     this.vfx?.blood?.(point, tan, 1.6, true);
     lamps.flash(point, [1.0, 0.4, 0.2], 6, 0.2);
@@ -653,16 +668,16 @@ export class Combat {
       e.play('executed', { fade: 0.08 });
       this.game.coordinator?.release(e);
       if (P.lock === e) P.lockOn(null);
-      bus.emit('enemy:hit', { id: e.id, pos: point.clone(), dir: { x: tan.x, y: tan.y, z: tan.z }, damage: 999, kill: true, part: 'torso', hp: 0, max: e.maxHp, kind: e.kind, heavy: true, result: 'kill', execute: true, combo: this.countHit() });
+      bus.emit('enemy:hit', { id: e.id, pos: point.clone(), dir: { x: tan.x, y: tan.y, z: tan.z }, damage: 999, kill: true, part: 'torso', hp: 0, max: e.maxHp, kind: e.kind, heavy: true, result: 'kill', execute: true, combo: this.countHit(), counter: !!counter });
       this.kill(e, point, tan);
     } else {
-      e.hp = Math.max(1, e.hp - e.maxHp * 0.33);
+      e.hp = Math.max(1, e.hp - damage);
       e.posture = 0;
       e.state = 'react'; e.play('hitHeavy', { fade: 0.05 });
-      bus.emit('enemy:hit', { id: e.id, pos: point.clone(), dir: { x: tan.x, y: tan.y, z: tan.z }, damage: Math.round(e.maxHp * 0.33), kill: false, part: 'torso', hp: e.hp, max: e.maxHp, kind: e.kind, heavy: true, result: 'execute' });
+      bus.emit('enemy:hit', { id: e.id, pos: point.clone(), dir: { x: tan.x, y: tan.y, z: tan.z }, damage: Math.round(damage), kill: false, part: 'torso', hp: e.hp, max: e.maxHp, kind: e.kind, heavy: true, result: 'execute', execute: true, counter: !!counter });
     }
     bus.emit('player:execute', { id: e.id, lethal });
-    g.log('EXECUTE', e.id, lethal ? 'kill' : '-33%');
+    g.log('EXECUTE', e.id, lethal ? 'kill' : `-${Math.round(damage / e.maxHp * 100)}%`);
   }
 
   // ------------------------------------------------------------------------------------------ grass

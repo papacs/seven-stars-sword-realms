@@ -61,6 +61,7 @@ export class CombatCamera {
     this.lockSmooth = 0;
     this.lockSide = 0;
     this.avoid = 0;
+    this.effectScale = 1;
   }
 
   get heading() { return this.yaw; }
@@ -135,7 +136,8 @@ export class CombatCamera {
     if (this.finalPos.y < gy) this.finalPos.y = gy;
 
     // -------- shake (trauma: decaying sinusoids, ≤ 0.6° yaw/roll, ≤ 4 cm) --------
-    const s = Math.min(this.bump, 1), t = this.clock;
+    const motion = clamp(this.effectScale, 0, 1);
+    const s = Math.min(this.bump, 1) * motion, t = this.clock;
     this.bump = Math.max(0, this.bump * Math.exp(-2.5 * dt) - 0.05 * dt);
     const cam = this.cam;
     cam.position.copy(this.finalPos);
@@ -149,8 +151,8 @@ export class CombatCamera {
       const w = 26, k = Math.min(dt, 1 / 30);
       this.kickV.addScaledVector(this.kickP, -w * w * k).multiplyScalar(Math.max(0, 1 - w * k));
       this.kickP.addScaledVector(this.kickV, k);
-      cam.position.add(this.kickP);
-      this.finalAim.addScaledVector(this.kickP, 0.5);
+      cam.position.addScaledVector(this.kickP, motion);
+      this.finalAim.addScaledVector(this.kickP, 0.5 * motion);
     }
     cam.up.set(0, 1, 0);
     cam.lookAt(this.finalAim);
@@ -169,8 +171,8 @@ export class CombatCamera {
     this.zoomT += dt;
     const zu = this.zoomT / this.zoomDur;
     const zoom = zu < 1 ? this.zoomAmt * Math.sin(Math.PI * Math.min(1, zu * 1.6)) ** 0.7 * (1 - zu * 0.3) : 0;
-    let fov = (this.modeOpts.fov ?? CAM.fov) + this.fovSprint + this.fovKickV + this.fovPunchV;
-    fov *= 1 - zoom;
+    let fov = (this.modeOpts.fov ?? CAM.fov) + (this.fovSprint + this.fovKickV + this.fovPunchV) * motion;
+    fov *= 1 - zoom * motion;
     if (Math.abs(fov - cam.fov) > 1e-3) { cam.fov = fov; cam.updateProjectionMatrix(); }
     this.fovNow = fov;
     cam.updateMatrixWorld();

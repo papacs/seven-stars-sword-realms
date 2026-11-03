@@ -77,10 +77,28 @@ test('optional trials reward only once and battle summaries use this encounter a
   assert.equal(e.record('parry'), true);
   assert.equal(e.record('parry'), false);
   e.record('kill'); e.record('hurt', 14);
-  assert.deepEqual(e.result(48), { title: '见招拆招', seconds: 38, parries: 2, evades: 1, kills: 1, damage: 14, complete: true });
+  assert.deepEqual(e.result(48), { title: '见招拆招', seconds: 38, parries: 2, evades: 1, counters: 0, kills: 1, damage: 14, arts: 0, score: 972, rank: 'B', complete: true });
   const next = new Encounter(2, '雨中伏兵', 50);
   assert.equal(next.record('parry'), false); assert.equal(next.record('art'), true);
   assert.equal(next.result(55).title, '无伤破阵'); assert.equal(next.result(55).kills, 0);
   const boss = new Encounter(3, '黑衣人的剑', 55);
   assert.equal(boss.record('evade'), true); assert.equal(boss.record('evade'), false);
+  const fourth = new Encounter(4, '借势试剑', 60);
+  assert.equal(fourth.record('counter'), true); assert.equal(fourth.record('counter'), false);
+  assert.equal(fourth.result(65).counters, 2);
+});
+
+test('zero camera effects keeps combat shake, impact and FOV changes out of the frame', () => {
+  const make = () => new CombatCamera({ camera: new THREE.PerspectiveCamera(48, 16/9, .1, 100), world: { heightAt: () => 0, colliders: [] } });
+  const baseline = make(), comfort = make();
+  baseline.resetBehind(0); comfort.resetBehind(0); comfort.effectScale = 0;
+  comfort.shake(1); comfort.kickDir(new THREE.Vector3(1, .5, 1));
+  comfort.kickFov(6); comfort.punchFov(4); comfort.microZoom(.15, .5);
+  const ctx = { player: { pos: new THREE.Vector3(), vel: new THREE.Vector3(), hop: 0 }, enemies: [], lock: null, input: null };
+  for (let i = 0; i < 12; i++) {
+    baseline.update(1/60, ctx); comfort.update(1/60, { ...ctx, sprinting: true });
+    assert.ok(comfort.cam.position.distanceTo(baseline.cam.position) < 1e-8);
+    assert.ok(comfort.cam.quaternion.angleTo(baseline.cam.quaternion) < 1e-6);
+    assert.equal(comfort.cam.fov, baseline.cam.fov);
+  }
 });

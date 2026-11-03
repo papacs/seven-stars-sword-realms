@@ -16,7 +16,9 @@ import { Coordinator, think } from '../ai.js';
 import { Combat, FEEL } from '../combat.js';
 import { Input } from '../input.js';
 import { Game } from '../game.js';
+import { Director } from '../director.js';
 import { bus } from '../../core/bus.js';
+import { G } from '../../core/globals.js';
 
 // ------------------------------------------------------------------------------------------------ tiny harness
 let passed = 0, failed = 0;
@@ -239,6 +241,38 @@ test('light press starts attack1; a buffered press inside the combo window chain
   assert(P.clip === 'attack2', `clip=${P.clip}`);
 });
 
+test('pause, a modal and blur discard the queued next sword without cancelling the active swing or counter', () => {
+  for (const mode of ['pause', 'modal', 'blur']) {
+    const g = makeGame(), P = g.player, inp = new Input(null), m = gameMeta('attack1');
+    P.startAttack('attack1'); P.clipT = m.combo[0] - .1;
+    inp._edge('light', true); inp.update(DT); P.think(DT, inp);
+    inp._edge('light', false); inp.update(DT);
+    assert(P.clip === 'attack1' && P.want('light'), `${mode}: a real next press must reach the controller buffer`);
+    P.openCounter('parry');
+    const active = P.strike, clock = P.clock, remaining = P.counterRemaining;
+    const shell = Object.assign(new Game(g.app, {}), {
+      player: P, input: inp, combat: g.combat, director: { setGameState() {} },
+      state: 'playing', paused: false, time: g.time, chapter: { modal: false }, _lastFrame: -1,
+    });
+    const suspend = () => {
+      if (mode === 'pause') { shell.setPaused(true); shell.setPaused(false); }
+      else if (mode === 'modal') { shell.chapter.modal = true; shell._lastFrame = G.uFrame.value - 1; shell._tick(DT, DT); shell.chapter.modal = false; P.controlEnabled = true; }
+      else shell._onBlur();
+    };
+    suspend();
+    assert(P.clock === clock && near(P.counterRemaining, remaining), `${mode}: the counter opportunity must survive suspension`);
+    assert(P.strike === active && P.clip === 'attack1', `${mode}: the active swing must survive suspension`);
+    assert(!P.want('light') && !P.lightArmed, `${mode}: a queued next attack must be discarded`);
+    P.clipT = m.combo[0]; P.think(DT, inp);
+    assert(P.clip === 'attack1', `${mode}: resuming must not replay the old combo press`);
+    P.startCharge(); const beforeChargePause = P.counterRemaining;
+    suspend();
+    assert(P.state === 'loco' && near(P.counterRemaining, beforeChargePause), `${mode}: an unreleased charge may cancel without losing the counter`);
+    P.think(DT, inp);
+    assert(P.state === 'loco', `${mode}: resuming must not automatically release a heavy`);
+  }
+});
+
 test('light attacks on the press frame; release never queues a second swing', () => {
   const g = makeGame(), inp = makeInput(), P = g.player;
   inp.press('light'); step(g, inp);
@@ -424,6 +458,97 @@ test('posture break staggers, and staggered enemies take bonus damage', () => {
 });
 
 // ------------------------------------------------------------------------------------------------ input
+test('retrying an arena removes airborne and stuck arrows and disposes their visuals', () => {
+  const g = makeGame(); g.spawn = { x: 0, z: 0, yaw: 0 };
+  let disposed = 0;
+  g.combat.qi.push({});
+  g.combat.arrows.push({ mesh: { dispose() { disposed++; } } }, { stuck: 2, mesh: { dispose() { disposed++; } } });
+  Game.prototype.resetArena.call(g);
+  assert(g.combat.qi.length === 0 && g.combat.arrows.length === 0, 'old projectiles must not enter a retried wave');
+  assert(disposed === 2, 'both airborne and grounded arrow visuals must be released');
+});
+
+test('returning to title from pause clears suspension and queued input before the next start', () => {
+  const g = makeGame();
+  g.spawn = { x: 0, z: 0, yaw: 0 }; g.input = new Input(null); g.paused = true; g.combat.paused = true;
+  g.app.time.scale = 0; g.app.time.setScale = k => { g.app.time.scale = k; };
+  g.resetArena = () => Game.prototype.resetArena.call(g); g.clearInput = () => Game.prototype.clearInput.call(g);
+  g.player.buf.light = g.player.clock; g.input._edge('light', true); g.input.update(DT);
+  const d = new Director(g);
+  d.toTitle();
+  assert(!g.paused && !g.combat.paused, 'the title must not inherit the previous pause');
+  assert(g.app.time.scale === 1, 'the title must restore simulation speed immediately');
+  assert(!g.player.want('light') && !g.input.b.light.down && !g.input.b.light.pressed, 'the new run must not inherit a queued sword');
+  d.begin();
+  assert(g.state === 'playing' && !g.paused && d.state === 'prewave', 'starting again must be playable immediately');
+});
+
+function withDesktopInput(fn) {
+  const oldWindow = globalThis.window, oldDocument = globalThis.document;
+  const events = { addEventListener() {}, removeEventListener() {} };
+  globalThis.window = events; globalThis.document = { ...events, pointerLockElement: null };
+  const inp = new Input({ ...events, focus() {} });
+  const key = (code) => ({ code, repeat: false, preventDefault() {} });
+  try { fn(inp, key); }
+  finally {
+    inp.dispose();
+    if (oldWindow === undefined) delete globalThis.window; else globalThis.window = oldWindow;
+    if (oldDocument === undefined) delete globalThis.document; else globalThis.document = oldDocument;
+  }
+}
+
+test('desktop aliases: releasing J keeps a held mouse attack, releasing one Shift keeps sprinting', () => {
+  withDesktopInput((inp, key) => {
+    inp._onKeyDown(key('KeyJ')); inp.update(DT);
+    inp._onMouseDown({ button: 0 }); inp.update(DT);
+    inp._onKeyUp(key('KeyJ')); inp.update(DT);
+    assert(inp.b.light.down && !inp.b.light.released, 'releasing J must preserve a held left mouse button');
+    inp._onMouseUp({ button: 0 }); inp.update(DT);
+    assert(!inp.b.light.down && inp.b.light.released, 'the final attack source releases normally');
+    inp._onKeyDown(key('ShiftLeft')); inp._onKeyDown(key('ShiftRight')); inp.update(DT);
+    inp._onKeyUp(key('ShiftLeft')); inp.update(DT);
+    assert(inp.b.sprint.down && !inp.b.sprint.released, 'right Shift must keep sprinting');
+  });
+});
+
+test('desktop pause/blur clears pending strikes and camera motion before the next frame', () => {
+  withDesktopInput((inp, key) => {
+    inp._onKeyDown(key('KeyW')); inp._onKeyDown(key('KeyK')); inp.update(DT);
+    inp.locked = true;
+    inp._onKeyDown(key('KeyJ'));
+    inp._onMouseMove({ movementX: 120, movementY: 80 });
+    inp._onWheel({ deltaY: 1, preventDefault() {} });
+    inp._onBlur();
+    assert(!inp.b.block.down && !inp.b.light.pressed && inp.move.lengthSq() === 0, 'clear must take effect immediately');
+    inp.update(DT);
+    assert(!inp.b.light.down && !inp.b.light.pressed && !inp.anyPressed, 'no strike may replay after blur');
+    assert(inp.b.block.released && inp.move.lengthSq() === 0, 'clear must release the guard and movement');
+    assert(inp.look.lengthSq() === 0 && inp.zoom === 0, 'old look and wheel deltas must not move the resumed camera');
+    inp._onKeyDown(key('KeyJ')); inp.update(DT);
+    assert(inp.b.light.down && inp.b.light.pressed, 'a fresh press after resume must work');
+  });
+});
+
+test('gamepad aliases combine trigger/button sources and disconnect releases held actions', () => {
+  const nav = globalThis.navigator;
+  const descriptor = Object.getOwnPropertyDescriptor(nav, 'getGamepads');
+  let pads = [{ connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 12 }, () => ({ pressed: false, value: 0 })) }];
+  Object.defineProperty(nav, 'getGamepads', { configurable: true, value: () => pads });
+  const inp = new Input(null);
+  try {
+    pads[0].buttons[3].pressed = true; inp.update(DT);
+    assert(inp.b.heavy.down && inp.b.heavy.pressed, 'Y must charge even when RT is up');
+    inp.update(DT);
+    assert(inp.b.heavy.down && !inp.b.heavy.pressed, 'holding Y must not repeat its press');
+    pads[0].buttons[7].pressed = true; pads[0].buttons[3].pressed = false; inp.update(DT);
+    assert(inp.b.heavy.down && !inp.b.heavy.released, 'RT must keep the shared heavy action held');
+    pads = []; inp.update(DT);
+    assert(!inp.b.heavy.down && inp.b.heavy.released, 'disconnect must release the action');
+  } finally {
+    if (descriptor) Object.defineProperty(nav, 'getGamepads', descriptor); else delete nav.getGamepads;
+  }
+});
+
 test('touch source: held buttons give key edges, the stick moves, a drag looks (smoothed), clear releases', () => {
   const inp = new Input(null), T = inp.touch;
   T.hold('light', true); inp.update(DT);

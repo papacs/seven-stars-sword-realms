@@ -67,6 +67,7 @@ export class Game {
     this.letterboxT = 0;
     this.quickStart = false;
     this.idleT = 0;
+    this._onBlur = () => this.clearInput();
   }
 
   log(type, ...rest) {
@@ -110,6 +111,7 @@ export class Game {
       return ch;
     })));
     this.player = new Player(this, chars[0]);
+    if (typeof window !== 'undefined') window.addEventListener('blur', this._onBlur);
     app.scene.add(this.player.group);
     kinds.forEach((kind, i) => {
       const e = new Enemy(this, chars[i + 1], kind, i + 1);
@@ -140,6 +142,7 @@ export class Game {
       bus.on('ui:start', () => { if (this.state === 'title' && !this.autopilot) { this.director.begin(0); if (!this.chapter?.modal) this.input.requestLock(); } }),
       bus.on('ui:resume', () => { if (this.paused) this.setPaused(false); }),
       bus.on('ui:restart', () => this.director.requestRestart()),
+      bus.on('chapter:modal', p => { if (p.open) this.clearInput(); }),
     ];
     this.input.onUnlock = () => { if (this.state === 'playing' && !this.chapter?.modal && !this.params.has('harness')) this.setPaused(true); };
 
@@ -223,6 +226,8 @@ export class Game {
     this.coordinator.reset();
     this.combat.clearTime();
     this.combat.qi.length = 0;
+    for (const arrow of this.combat.arrows) arrow.mesh?.dispose?.();
+    this.combat.arrows.length = 0;
     const P = this.player;
     P.place(this.spawn.x, this.spawn.z, this.spawn.yaw);
     P.revive();
@@ -230,12 +235,17 @@ export class Game {
     this.app.pipeline?.fx?.setDamage?.(0);
   }
 
+  clearInput() {
+    this.input.clear();
+    this.player.clearQueuedInput();
+  }
+
   setPaused(on) {
     if (this.paused === on) return;
     if (on && this.state !== 'playing') return;
     this.paused = on;
     this.combat.paused = on;
-    this.input.clear();
+    this.clearInput();
     this.director.setGameState(on ? 'paused' : 'playing');
     if (on) this.input.exitLock(); else this.input.requestLock();
   }
@@ -261,7 +271,7 @@ export class Game {
     input.update(rawDt);
     // A conversation owns input and freezes combat, while animation and the camera keep running.
     if (this.chapter?.modal) {
-      input.clear();
+      this.clearInput();
       this.player.controlEnabled = false;
       this.player.vel.set(0, 0, 0);
       this.player.pose(0, this.time);
@@ -492,6 +502,7 @@ export class Game {
     for (const off of this._off ?? []) off?.();
     this.app.remove(this._sys);
     this.input.dispose();
+    if (typeof window !== 'undefined') window.removeEventListener('blur', this._onBlur);
   }
 }
 

@@ -268,8 +268,10 @@ export function step(E, t, { speed = 3, road = false } = {}, p) {
       g.connect(envGain(E, tt, 0.12 * k, 0.0005, 0.006)).connect(o);
     }
   } else {
-    const sw = noiseBand(E, t - 0.04, 0.22, { type: 'highpass', f: 3800, buf: E.noise.pink });
-    sw.connect(envGain(E, t - 0.04, 0.09 * k * k, 0.06, 0.1)).connect(o);
+    // A newly unlocked context may not yet have forty milliseconds of history.
+    const swTime = Math.max(0, t - 0.04);
+    const sw = noiseBand(E, swTime, 0.22, { type: 'highpass', f: 3800, buf: E.noise.pink });
+    sw.connect(envGain(E, swTime, 0.09 * k * k, 0.06, 0.1)).connect(o);
   }
   E.out(o, { gain: gain * 0.8, pan, rev: 0.05, bus: 'sfx' });
 }

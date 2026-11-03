@@ -55,7 +55,7 @@ export async function createCondorChapter(app, game) {
     <article><small>2 · 破势</small><h3>惊雷贯日</h3><p>一线高速剑气，向远处贯穿，擅长压制首领架势。强化后伤害与破势能力提高。</p></article>
     <article><small>3 · 御势</small><h3>流云三叠</h3><p>三道剑气分向前方扇面，压制多名敌人。贴身释放时可让多道剑气汇击同一目标。</p></article>
     <article><small>J / 鼠标左键 · 连按</small><h3>连环剑</h3><p>四段剑式有不同的出手方向，按剑刃轨迹、距离与出手窗口判定命中。贴身连续追击积攒真气。</p></article>
-    <article><small>K / 鼠标右键 · 看准来势</small><h3>借势反击</h3><p>落剑瞬间招架可破坏敌人架势，并恢复大量真气。按住则防御；红色重击请闪避。</p></article>
+    <article><small>K / 鼠标右键 · 看准来势</small><h3>借势回锋</h3><p>落剑瞬间招架，或用闪避穿过来袭，可开启 1.6 秒回锋窗口。接近按 J / 左键或 C，下一次近战命中伤害提高 35%、架势伤害提高 60%，额外获得 1 星剑意与 12 真气。按住招架则防御；红色重击请闪避。</p></article>
     <article><small>C 重剑 · 按住左键蓄力</small><h3>破阵身法</h3><p>重剑压制架势。Space 闪避穿过攻击后，接轻剑追身；方向由 WASD 控制。</p></article>
     </div><p>WASD 行走　J 连击　K 招架　Space 闪避　Q 锁定　E 满气剑境　B 视角归位　M 静音　Esc 暂停</p><button class="cmclose">合上剑谱 · Z</button></div></section>
 
@@ -123,7 +123,7 @@ export async function createCondorChapter(app, game) {
     app.pipeline?.fx?.letterbox?.(true); game.letterboxT = 0;
   }
   function modalOff() {
-    chapter.modal = false; game.input.clear(); P.controlEnabled = true;
+    chapter.modal = false; game.clearInput(); P.controlEnabled = !game.paused && game.state === 'playing';
     if (bellReward) { bellReward = false; P.gainFocus(35); game.swordArts.earn(2, '旧铃回响'); }
     document.body.classList.remove('condor-dialogue');
     bus.emit('chapter:modal', { open: false });
@@ -132,7 +132,7 @@ export async function createCondorChapter(app, game) {
     $('.cactions').hidden = false;
     app.pipeline?.fx?.letterbox?.(false);
     game.camera.setMode('follow', { heading: game.camera.heading, blend: 1.6 });
-    if (wasLocked) game.input.requestLock();
+    if (wasLocked && !game.paused && game.state === 'playing') game.input.requestLock();
   }
   function showPage() {
     const page = pages[pageIndex];
@@ -315,6 +315,7 @@ export async function createCondorChapter(app, game) {
   });
   prompt.onclick = interact;
   addEventListener('keydown', e => {
+    if (game.progression?.isOpen) return;
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (sound.isOpen) return;
     if (chapter.modal && !manual && (e.code === 'Enter' || e.code === 'Space')) {

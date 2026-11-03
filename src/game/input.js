@@ -35,11 +35,11 @@ const MOVE_KEYS = {
 };
 const MOUSE_MAP = ['light', 'lock', 'block']; // button 0, 1 (middle), 2
 // standard gamepad mapping
-const PAD_MAP = { 0: 'dodge', 1: 'draw', 2: 'light', 3: 'heavy', 4: 'lock', 5: 'block', 6: 'special', 7: 'heavy', 9: 'pause', 10: 'sprint', 11: 'lock' };
+const PAD_MAP = Object.entries({ dodge: [0], draw: [1], light: [2], heavy: [3, 7], lock: [4, 11], block: [5], special: [6], pause: [9], sprint: [10] });
 
 const TOUCH_LOOK_RATE = 28;   // 1/s: a touch drag reaches the camera over a few frames (smooths 60 Hz touch sampling)
 
-function makeButton() { return { down: false, pressed: false, released: false, held: 0, pressT: -1, _p: 0, _r: 0, _raw: false, _pad: false, _vd: false, _vp: 0, _td: false }; }
+function makeButton() { return { down: false, pressed: false, released: false, held: 0, pressT: -1, _p: 0, _r: 0, _raw: false, _sources: new Set(), _pad: false, _vd: false, _vp: 0, _td: false }; }
 
 export class Input {
   constructor(canvas, { sensitivity = 0.0022, pointerLock = true } = {}) {
@@ -110,7 +110,7 @@ export class Input {
       const a = KEYMAP[e.code];
       if (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
       if (down) { this._keys.add(e.code); this._any++; } else this._keys.delete(e.code);
-      if (a) this._edge(a, down);
+      if (a) this._edge(a, down, e.code);
       this._human();
     };
     this._onKeyDown = (e) => onKey(e, true);
@@ -118,11 +118,11 @@ export class Input {
     this._onMouseDown = (e) => {
       const a = MOUSE_MAP[e.button];
       this._any++;
-      if (a) this._edge(a, true);
+      if (a) this._edge(a, true, `mouse${e.button}`);
       this._human();
       c?.focus?.();
     };
-    this._onMouseUp = (e) => { const a = MOUSE_MAP[e.button]; if (a) this._edge(a, false); };
+    this._onMouseUp = (e) => { const a = MOUSE_MAP[e.button]; if (a) this._edge(a, false, `mouse${e.button}`); };
     this._onMouseMove = (e) => {
       if (!this.locked) return;
       this._mouseLook.x += e.movementX * this.sens;
@@ -143,19 +143,33 @@ export class Input {
     document.addEventListener('pointerlockchange', this._onLock);
   }
 
-  _edge(a, down) {
+  _edge(a, down, source = a) {
     const b = this.b[a];
     if (!b) return;
-    if (down && !b._raw) b._p++;
-    if (!down && b._raw) b._r++;
-    b._raw = down;
+    if (down) {
+      if (!b._sources.has(source)) b._p++;
+      b._sources.add(source);
+    } else {
+      if (b._sources.delete(source) && !b._sources.size) b._r++;
+    }
+    b._raw = b._sources.size > 0;
   }
 
   /** Release everything (window blur, pause) so no key sticks. */
   clear() {
     this._keys.clear();
-    for (const a of ACTIONS) { const b = this.b[a]; if (b._raw) b._r++; b._raw = false; b._pad = false; }
     this.touch.clear();
+    this.virtual.clear();
+    for (const a of ACTIONS) {
+      const b = this.b[a], released = b.down;
+      b._sources.clear();
+      b.down = b.pressed = b._raw = b._pad = b._vd = b._td = false;
+      b.held = b._p = b._vp = 0; b.pressT = -1;
+      b.released = released; b._r = released ? 1 : 0;
+    }
+    this.move.set(0, 0); this.look.set(0, 0); this._mouseLook.set(0, 0);
+    this._padMove.set(0, 0); this._padLook.set(0, 0);
+    this.zoom = this._wheel = this._any = 0; this.anyPressed = false;
   }
 
   requestLock() {
@@ -172,12 +186,10 @@ export class Input {
   _pollPad(rawDt) {
     this._padMove.set(0, 0); this._padLook.set(0, 0);
     const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : null;
-    if (!pads) return;
     let pad = null;
-    for (const p of pads) if (p && p.connected && p.mapping === 'standard') { pad = p; break; }
-    if (!pad) return;
+    if (pads) for (const p of pads) if (p && p.connected && p.mapping === 'standard') { pad = p; break; }
     const dz = (v) => (Math.abs(v) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82);
-    const lx = dz(pad.axes[0] ?? 0), ly = dz(pad.axes[1] ?? 0), rx = dz(pad.axes[2] ?? 0), ry = dz(pad.axes[3] ?? 0);
+    const lx = dz(pad?.axes[0] ?? 0), ly = dz(pad?.axes[1] ?? 0), rx = dz(pad?.axes[2] ?? 0), ry = dz(pad?.axes[3] ?? 0);
     this._padMove.set(lx, -ly);
     if (rx || ry) {
       // response curve: fine aim near the centre, fast turns at full deflection
@@ -185,9 +197,12 @@ export class Input {
       this.lastLookT = this.real;
     }
     let active = !!(lx || ly || rx || ry);
-    for (const [i, a] of Object.entries(PAD_MAP)) {
-      const btn = pad.buttons[i];
-      const down = !!btn && (btn.pressed || btn.value > 0.5);
+    for (const [a, buttons] of PAD_MAP) {
+      let down = false;
+      for (const i of buttons) {
+        const btn = pad?.buttons[i];
+        if (btn && (btn.pressed || btn.value > 0.5)) { down = true; break; }
+      }
       const b = this.b[a];
       if (down && !b._pad) { b._p++; this._any++; }
       if (!down && b._pad) b._r++;
@@ -225,7 +240,7 @@ export class Input {
       const presses = b._p + b._vp;
       const nowDown = b._raw || b._pad || b._vd || b._td;
       b.pressed = presses > 0;
-      b.released = b._r > 0 || (b.down && !nowDown);
+      b.released = !nowDown && (b._r > 0 || b.down);
       b.down = nowDown;
       if (b.pressed) { b.pressT = this.real; b.held = 0; }
       else if (b.down) b.held += rawDt;

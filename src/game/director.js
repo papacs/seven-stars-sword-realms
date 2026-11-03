@@ -47,11 +47,14 @@ export class Director {
   }
 
   toTitle() {
+    const g = this.game;
+    g.paused = false; g.combat.paused = false;
     this.state = 'title'; this.t = 0; this.wave = -1;
     this.setGameState('title');
-    this.game.resetArena();
-    this.game.camera.setMode('title', { blend: 1.2 });
-    this.game.player.setDrawn(false);
+    g.clearInput(); g.input.exitLock();
+    g.resetArena(); g.combat.updateTime(0);
+    g.camera.setMode('title', { blend: 1.2 });
+    g.player.setDrawn(false);
   }
 
   /** Free roam (?state=explore, for filming the land): playing, but no waves ever start. */

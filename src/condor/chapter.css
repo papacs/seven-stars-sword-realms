@@ -102,5 +102,11 @@
 .cmysteryentries .found{border-color:#c5b77d66}.cmysteryentries .found h3,.cmysteryentries .found small{color:#e1c993}
 .cmysterynotice{position:absolute;top:22%;left:50%;transform:translateX(-50%);max-width:80vw;padding:10px 20px;border-top:1px solid #dec58b66;border-bottom:1px solid #dec58b33;background:linear-gradient(90deg,transparent,#0b2428dd 20%,#0b2428dd 80%,transparent);text-align:center;color:#e3d8b8;font-size:12px;line-height:1.8;letter-spacing:2px;text-shadow:0 2px 5px #000}
 .cdchoices button{max-width:100%}
+.ccontrolmixer label>span{display:flex;align-items:center;gap:14px;min-width:0}.ccontrolmixer output{min-width:40px;text-align:right;font:12px Georgia,serif;color:#e4d3a2}
+.csettingshead h1{padding-left:4px}.caudiopanel [data-settings-pane=controls]>p{font-size:12px;line-height:1.9;color:#aebfb5}
+.cpchelp{padding:20px 0;margin-bottom:18px;border-top:1px solid #b5c3ac33}.cpchelp>b{font-size:15px;font-weight:400;color:#e4d3a2}.cpchelp p{font-size:12px;line-height:2}.cpchelp kbd{color:#c9e2d5;font:inherit}.cpchelp small{font-size:11px;line-height:2;color:#9eafa6}
+.cresult .ccounter-result{border-top:1px solid #b5c3ac33;padding-top:12px;color:#b6cfbf}.cresult .ccounter-result b{font-size:15px;color:#e4d3a2}
+.cresult .cbattle-rank{float:right;font:italic 52px/1 Georgia,serif;color:#d9e8c2;text-shadow:0 0 18px #badcb733}.cresult[data-rank=S] .cbattle-rank{color:#f4d48e}.cresult .cbattle-score{font:15px Georgia,serif;color:#efddb1;margin-top:10px}.cresult .cbattle-best{font-size:10px;color:#adcebc;line-height:1.8;margin-top:9px}
+@media(max-width:600px){.csettingstabs{gap:6px}.csettingstabs button{padding:9px 11px;font-size:11px}.ccontrolmixer label{grid-template-columns:90px minmax(0,1fr)}}
 @media(max-width:700px){.cmysteryentries{grid-template-columns:1fr}.cmysteryentries article{padding:13px 16px}.cmysterynotice{font-size:10px;letter-spacing:1px}.cmysterybook h2{font-size:23px}.cbooknav button{padding:9px 11px;font-size:11px}}
 @media(max-height:520px){.cmysteryentries{grid-template-columns:1fr}.cmysteryentries article{padding:12px 16px}.cmysterynotice{top:29%}}

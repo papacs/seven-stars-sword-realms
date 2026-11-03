@@ -33,6 +33,11 @@ async function clearTo(stage) {
   await page.waitForFunction(() => window.__full.game.director.pending.length === 0);
   await button('清除当前敌人').click();
   await page.waitForFunction(s => window.__full.game.chapter.quest.stage === s, stage);
+  if (stage !== 'ending') {
+    await page.getByRole('dialog', { name: '战后悟剑' }).waitFor();
+    await page.keyboard.press('1');
+    await page.waitForFunction(() => !window.__full.game.progression.isOpen);
+  }
 }
 try {
   await page.goto(`${process.env.GAME_URL ?? 'http://127.0.0.1:4173/'}?q=low&verify=1&harness=1`, { waitUntil: 'domcontentloaded' });

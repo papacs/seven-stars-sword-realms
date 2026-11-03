@@ -4,6 +4,7 @@ import { lamps } from '../core/lamps.js';
 import { LAYERS } from '../core/globals.js';
 import { SwordIntent, SWORD_PATHS } from './sword-intent.js';
 import { createActionFeedback } from './action-feedback.js';
+import { createSwordProgression } from './progression.js';
 
 // Timing builds intent; changing empowered paths completes a three-seal constellation.
 export function createSwordArts(app, game, root) {
@@ -58,6 +59,7 @@ export function createSwordArts(app, game, root) {
   }
   bus.on('player:parry', p => { if (p.perfect) earn(2, '识破'); });
   bus.on('player:evade', p => { if (p.perfect) earn(1, '踏隙'); });
+  bus.on('player:counter', () => earn(1, '借势回锋'));
   bus.on('enemy:death', () => earn(1, '制敌'));
   let openingGift = false;
   bus.on('wave:start', p => { if (p.index === 1 && !openingGift) { openingGift = true; earn(3, '凝神入阵'); } });
@@ -136,6 +138,7 @@ export function createSwordArts(app, game, root) {
     },
   };
   game.swordArts = arts; render();
+  createSwordProgression(app, game, root);
   let refresh = 0;
   app.add({ update(dt, t, a, rawDt = dt) {
     if (freezeCountdown > 0 && --freezeCountdown === 0) app.freeze(true);

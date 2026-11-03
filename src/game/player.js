@@ -20,6 +20,7 @@ export const PLAYER = {
   holdHeavy: 0.24,         // LMB held this long → heavy charge
   buffer: 0.42,            // input buffer (sim s)
   parryWindow: 0.15,       // RMB press within this before impact = perfect parry
+  counterWindow: 1.6,     // a confirmed melee hit must land within this many sim seconds
   dodgeDist: { dodgeF: 3.6, dodgeB: 3.0, dodgeL: 3.1, dodgeR: 3.1 },
   combo: ['attack1', 'attack2', 'attack3', 'attack4'],
   // the 4th light alternates finishers so chains don't repeat; the aerial flurry chains into the somersault cleave
@@ -30,6 +31,7 @@ export const PLAYER = {
 };
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _fwd = new THREE.Vector3();
+const CHAIN_ENDINGS = new Set(['attack3', 'attack4', 'airFlurry', 'flipCleave']);
 
 export class Player extends Actor {
   constructor(game, ch) {
@@ -53,7 +55,10 @@ export class Player extends Actor {
     this.lock = null;              // locked enemy (Actor) or null
     this.attackTarget = null;
     this.strike = null;            // active strike description (read by combat)
-    this.riposte = 0;              // sim time until which attacks get the riposte bonus
+    this.riposte = 0;              // sim deadline for one confirmed counter hit
+    this.counterWindow = 0;
+    this.counterSource = null;
+    this.riposteTarget = null;
     this.inCombat = false;
     this.controlEnabled = true;
     this.invulnerable = false;     // cinematic / debug
@@ -69,6 +74,25 @@ export class Player extends Actor {
     const before = this.focus;
     this.focus = clamp(this.focus + v, 0, PLAYER.focusMax);
     if (this.focus !== before) bus.emit('player:focus', { value: this.focus, max: PLAYER.focusMax });
+  }
+
+  get counterRemaining() { return this.alive ? Math.max(0, this.riposte - this.clock) : 0; }
+  get counterDuration() { return PLAYER.counterWindow + .3 * (this.game.swordBuild?.level('counter') ?? 0); }
+  openCounter(source, target = null) {
+    if (!this.alive) return;
+    this.riposte = this.clock + this.counterDuration;
+    this.counterWindow++;
+    this.counterSource = source;
+    this.riposteTarget = target;
+  }
+  clearCounter() {
+    this.riposte = 0; this.counterSource = null; this.riposteTarget = null;
+  }
+  claimCounter(strike) {
+    if (!strike?.riposte || strike.counterWindow !== this.counterWindow || this.counterRemaining <= 0) return null;
+    const source = this.counterSource;
+    this.clearCounter();
+    return source;
   }
 
   // ------------------------------------------------------------------------------------------------------------
@@ -113,6 +137,15 @@ export class Player extends Actor {
 
   want(k, win = PLAYER.buffer) { return this.clock - this.buf[k] <= win; }
   consume(k) { this.buf[k] = -9; }
+
+  clearQueuedInput() {
+    for (const action in this.buf) this.buf[action] = -9;
+    this.lightArmed = this.heavyHold = false;
+    this.after = null; this.blockPressT = -9;
+    // A charge has not been released yet: losing its held input must not fire it on resume.
+    // Committed swings and the earned counter opportunity keep their current progress.
+    if (this.state === 'charge') this._toLoco();
+  }
 
   _readMove(input) {
     const h = this.game.camera?.heading ?? this.yaw;
@@ -237,6 +270,8 @@ export class Player extends Actor {
   /** Soft target: the lock target, else the best enemy in the input/facing cone within the magnet radius. */
   pickTarget(maxDist = PLAYER.magnet) {
     if (this.lock?.alive && !this.lock.hidden && this.distTo(this.lock) < maxDist + 2) return this.lock;
+    const counter = this.riposteTarget;
+    if (this.counterRemaining > 0 && counter?.alive && counter.active && !counter.hidden && this.distTo(counter) < maxDist) return counter;
     const dirYaw = this.moveMag > 0.3 ? yawOf(this.moveDir.x, this.moveDir.z) : this.yaw;
     let best = null, bestScore = Infinity;
     for (const e of this.game.enemies) {
@@ -327,11 +362,14 @@ export class Player extends Actor {
     this.swingId++;
     this.hitSet.clear();
     const kind = m.type === 'heavy' ? 'heavy' : m.type === 'thrust' ? 'thrust' : m.type === 'special' ? 'special' : 'light';
-    const riposte = this.clock < this.riposte;
+    const riposte = kind !== 'special' && this.counterRemaining > 0;
+    const chain = CHAIN_ENDINGS.has(name) ? 1 + .2 * (this.game.swordBuild?.level('chain') ?? 0) : 1;
+    const breaker = kind === 'heavy' ? 1 + .3 * (this.game.swordBuild?.level('break') ?? 0) : 1;
     this.strike = {
-      clip: name, kind, windows: m.hit ?? [], damage: (m.damage || 18) * dmgMul * (riposte ? 1.35 : 1),
-      posture: (m.posture || 12) * dmgMul * (riposte ? 1.6 : 1), reach: m.reach || 2, arc: kind === 'thrust' ? 0.55 : kind === 'light' ? 0.95 : 1.15,
+      clip: name, kind, windows: m.hit ?? [], damage: (m.damage || 18) * dmgMul * chain,
+      posture: (m.posture || 12) * dmgMul * breaker, reach: m.reach || 2, arc: kind === 'thrust' ? 0.55 : kind === 'light' ? 0.95 : 1.15,
       unblockable: !!m.unblockable, bladeR: kind === 'heavy' ? 0.1 : 0.075, swing: this.swingId, contacts: 0, riposte,
+      counterWindow: this.counterWindow,
       whoosh: false, trail: false, cutFrom: null,
     };
   }
@@ -433,6 +471,7 @@ export class Player extends Actor {
     const g = this.game;
     this.state = 'execute';
     this.execTarget = e;
+    this.execCounter = { riposte: this.counterRemaining > 0, counterWindow: this.counterWindow };
     this.yaw = yawOf(e.pos.x - this.pos.x, e.pos.z - this.pos.z);
     // pin the victim in front of the blade, facing the hero
     const f = this.forward(_v);
@@ -536,11 +575,11 @@ export class Player extends Actor {
     this.play('blockHit', { fade: 0.04 });
   }
   /** Called by combat on a perfect parry. */
-  onParry() {
+  onParry(target = null) {
     this.blocking = false;
     this.state = 'parry';
     this.play('parry', { fade: 0.03 });
-    this.riposte = this.clock + 1.1;
+    this.openCounter('parry', target);
     this.strike = null;
   }
   _parry(dt, input) {
@@ -564,6 +603,7 @@ export class Player extends Actor {
   /** Called by combat when the player takes a hit. */
   onHurt({ damage, dirX, dirZ, heavy, knockdown }) {
     if (this.state === 'dead') return;
+    this.clearCounter();
     this.hp = Math.max(0, this.hp - damage);
     if (this.blocking) this._stopBlock();
     this.strike = null; this.hop = 0; this.leap = null;
@@ -578,6 +618,7 @@ export class Player extends Actor {
     this.vel.multiplyScalar(0.1);
   }
   onGuardBreak(dirX, dirZ) {
+    this.clearCounter();
     this._stopBlock();
     this.state = 'react';
     this.play('stagger', { fade: 0.05 });
@@ -585,6 +626,7 @@ export class Player extends Actor {
     this.posture = 0;
   }
   onParried() {
+    this.clearCounter();
     // the swordmaster turned the blade: recoil, open for a counter
     this.state = 'react';
     this.strike = null;
@@ -606,6 +648,7 @@ export class Player extends Actor {
   }
 
   die(dirX = 0, dirZ = 1) {
+    this.clearCounter();
     this.state = 'dead';
     this.alive = false;
     this.strike = null; this.blocking = false;
@@ -617,6 +660,7 @@ export class Player extends Actor {
   }
 
   celebrate() {
+    this.clearCounter();
     this.state = 'victory';
     this.strike = null;
     this.lockOn(null);
@@ -640,6 +684,7 @@ export class Player extends Actor {
 
   /** Full reset for a (re)started wave. */
   revive() {
+    this.clearCounter();
     this.hp = this.maxHp; this.alive = true; this.posture = 0;
     this.state = 'loco'; this.strike = null; this.blocking = false; this.iframes = false; this.hop = 0; this.leap = null;
     this.frozenPose = false;

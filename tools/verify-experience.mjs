@@ -54,6 +54,11 @@ async function talkRoute(route) {
 async function clearTo(stage) {
   await button('清除当前敌人').click();
   await page.waitForFunction(s => window.__full.game.chapter.quest.stage === s, stage);
+  if (stage !== 'ending') {
+    await page.getByRole('dialog', { name: '战后悟剑' }).waitFor();
+    await page.keyboard.press('1');
+    await page.waitForFunction(() => !window.__full.game.progression.isOpen);
+  }
 }
 async function selectSword(path) {
   const before = await state();
