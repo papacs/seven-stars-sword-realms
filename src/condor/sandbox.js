@@ -5,6 +5,7 @@ import { SWORD_PATHS } from './sword-intent.js';
 import { createExperienceQA } from './experience-qa.js';
 import { createEncounterExperience } from './encounter.js';
 import { createSwordTitle } from './presentation.js';
+import { cycleDialogFocus, restoreDialogFocus } from '../ui/dialog-focus.js';
 import './chapter.css';
 
 // Original environments become practice maps for the same authored sword system.
@@ -17,7 +18,7 @@ export function createSwordSandbox(app, game) {
     <div class="ccredit">七星剑境改编 · 剑路 / 剑意 / 剑阵为本作新增 · 场景与动作源自 jbang2004 开源《长风》</div>`;
   document.body.append(root); document.body.classList.add('condor-story');
   root.querySelector('.cmgrid').insertAdjacentHTML('beforeend', '<article><small>识破 / 踏隙 → J / 左键 / C</small><h3>借势回锋</h3><p>精准招架或极限闪避后有 1.6 秒机会，下一次近战命中强化伤害与破势，并额外获得 1 星剑意、12 真气。挥空不会消耗机会，受击则失去窗口。</p></article>');
-  let bookOpen = false, locked = false;
+  let bookOpen = false, bookFocus = null, locked = false;
   const actions = root.querySelector('.cactions'), book = root.querySelector('.csandboxbook');
   function open() {
     locked = game.input.locked; modal.modal = true; game.input.clear(); game.input.exitLock();
@@ -34,8 +35,8 @@ export function createSwordSandbox(app, game) {
   createExperienceQA(app, game, root);
   function toggleBook() {
     if (game.state === 'title' || (modal.modal && !bookOpen)) return;
-    if (bookOpen) { bookOpen = false; close(); }
-    else { bookOpen = true; open(); book.hidden = false; root.querySelector('.cmclose').focus(); }
+    if (bookOpen) { bookOpen = false; close(); restoreDialogFocus(bookFocus, root.querySelector('[data-do="manual"]')); }
+    else { bookFocus = document.activeElement; bookOpen = true; open(); book.hidden = false; root.querySelector('.cmclose').focus(); }
   }
   root.querySelector('.cmclose').onclick = toggleBook;
   root.addEventListener('click', e => {
@@ -45,7 +46,8 @@ export function createSwordSandbox(app, game) {
   addEventListener('keydown', e => {
     if (game.progression?.isOpen) return;
     if (sound.isOpen) return;
-    if (!e.repeat && (e.code === 'KeyZ' || (bookOpen && e.code === 'Escape'))) {
+    if (bookOpen && cycleDialogFocus(e, book)) return;
+    if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && (e.code === 'KeyZ' || (bookOpen && e.code === 'Escape'))) {
       e.preventDefault(); e.stopImmediatePropagation(); toggleBook();
     } else if (bookOpen) e.stopImmediatePropagation();
   }, true);

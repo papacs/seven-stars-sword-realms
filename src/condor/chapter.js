@@ -12,6 +12,7 @@ import { createEncounterExperience } from './encounter.js';
 import { createSwordTitle } from './presentation.js';
 import { Mystery, MYSTERY_CLUES, mysteryEnding } from './mystery.js';
 import { createMysteryProps } from './mystery-props.js';
+import { cycleDialogFocus, restoreDialogFocus } from '../ui/dialog-focus.js';
 import './chapter.css';
 
 export async function createCondorChapter(app, game) {
@@ -67,7 +68,7 @@ export async function createCondorChapter(app, game) {
   $('.cmanual .cmgrid').insertAdjacentHTML('afterend', `<section class="cmysterybook" aria-label="雨夜异闻"><header><small>拾遗 · 留意主路之外</small><h2>雨夜异闻 <span></span></h2><p>旧物未必会说真话。将听见的、看见的留在此处，再回头对照。</p></header><div class="cmysteryentries"></div></section>`);
   root.insertAdjacentHTML('beforeend', '<div class="cmysterynotice" role="status" hidden></div>');
   const dialog = $('.cdialog'), choices = $('.cdchoices'), panel = $('.cq'), marker = $('.ctarget'), prompt = $('.cprompt'), guide = $('.cguide');
-  let pages = [], pageIndex = 0, after = null, started = false, manual = false, lastStage = '', wasLocked = false, endingDelay = 0;
+  let pages = [], pageIndex = 0, after = null, started = false, manual = false, manualFocus = null, lastStage = '', wasLocked = false, endingDelay = 0;
   createSwordArts(app, game, root);
   createEncounterExperience(app, game, root);
   const sound = createSoundPanel(game, root, { isAllowed: () => started, open: modalOn, close: modalOff });
@@ -297,8 +298,9 @@ export async function createCondorChapter(app, game) {
   });
   function toggleManual() {
     if (!started || game.state !== 'playing' || (chapter.modal && !manual)) return;
-    if (manual) { manual = false; modalOff(); }
+    if (manual) { manual = false; modalOff(); restoreDialogFocus(manualFocus, $('[data-do="manual"]')); }
     else {
+      manualFocus = document.activeElement;
       manual = true; modalOn(); $('.cmanual').hidden = false;
       bookWrap.scrollTop = 0; $('[data-book="moves"]').focus({ preventScroll: true });
     }
@@ -316,8 +318,9 @@ export async function createCondorChapter(app, game) {
   prompt.onclick = interact;
   addEventListener('keydown', e => {
     if (game.progression?.isOpen) return;
-    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (sound.isOpen) return;
+    if (chapter.modal && cycleDialogFocus(e, manual ? $('.cmanual:not(.caudiopanel)') : dialog)) return;
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (chapter.modal && !manual && (e.code === 'Enter' || e.code === 'Space')) {
       if (e.target?.closest?.('.cdchoices button')) { e.stopImmediatePropagation(); return; }
       e.preventDefault(); e.stopImmediatePropagation();

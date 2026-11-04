@@ -21,7 +21,11 @@ export function setRendererForAssets(renderer) {
 }
 
 export async function loadManifest() {
-  if (!manifest) manifest = await (await fetch(`${BASE}assets/ph/manifest.json`)).json();
+  if (!manifest) manifest = (async () => {
+    const response = await fetch(`${BASE}assets/ph/manifest.json`);
+    if (!response.ok) throw new Error(`asset manifest request failed (${response.status})`);
+    return response.json();
+  })().catch(error => { manifest = null; throw error; });
   return manifest;
 }
 
@@ -35,7 +39,7 @@ export function loadTexture(url, { srgb = false, repeat = true, anisotropy = 8, 
       t.flipY = flipY;
       t.needsUpdate = true;
       return t;
-    }));
+    }).catch(error => { texCache.delete(key); throw error; }));
   }
   return texCache.get(key);
 }
@@ -58,7 +62,7 @@ export async function loadModel(id) {
       if (!m) throw new Error(`unknown model ${id}`);
       const gltf = await gltfLoader.loadAsync(BASE + m.gltf);
       return gltf.scene;
-    })());
+    })().catch(error => { modelCache.delete(id); throw error; }));
   }
   const src = await modelCache.get(id);
   return src.clone(true);

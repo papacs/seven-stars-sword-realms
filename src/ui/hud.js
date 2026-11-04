@@ -29,6 +29,7 @@ import { bus } from '../core/bus.js';
 import { HUD_CSS } from './style.js';
 import { HUD_HTML, WAVES, BOSS_WAVE, WAVE_EN, BOSS_NAMES, VICTORY, DEFEAT, fillEnding, numeral, esc } from './screens.js';
 import { buildTextures } from './textures.js';
+import { cycleDialogFocus, restoreDialogFocus } from './dialog-focus.js';
 
 const CJK = /[㐀-鿿]/;
 const MARK_RANGE = 42;          // m: marks beyond this fade out
@@ -302,6 +303,7 @@ export function createHUD(app, opts = {}) {
 
   // ---------------------------------------------------------------- screens & state
   const screens = { title: el.title, paused: el.pause, victory: el.victory, defeat: el.defeat };
+  let pauseFocus = null;
   function setState(st) {
     if (!st || st === S.state) return;
     const prev = S.state;
@@ -312,7 +314,13 @@ export function createHUD(app, opts = {}) {
       const on = k === st;
       if (on && !node.classList.contains('on')) { void node.offsetWidth; }
       node.classList.toggle('on', on);
+      node.inert = !on;
+      node.setAttribute('aria-hidden', String(!on));
     }
+    if (st === 'paused') {
+      pauseFocus = document.activeElement;
+      requestAnimationFrame(() => { if (S.state === 'paused' && !document.body.classList.contains('condor-dialogue')) el.pause.querySelector('button')?.focus(); });
+    } else if (prev === 'paused') restoreDialogFocus(pauseFocus, app.renderer?.domElement);
     if (st !== 'paused') el.pause.classList.remove('show-ctl');
     if (st === 'playing' && !S.hintShown) { S.hintShown = true; showHint(16); }
     if (st !== 'playing') el.hint.classList.remove('on');
@@ -356,28 +364,40 @@ export function createHUD(app, opts = {}) {
       for (const type of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(type, { code: 'Escape', key: 'Escape', bubbles: true }));
     }, 160);
   }
-  function onPointerDown(ev) {
+  function onScreenClick(ev) {
     if (ev.target?.closest?.('.ctitle-realms a')) return;
     if (S.state === 'title') return;
-    if ((S.state === 'victory' || S.state === 'defeat') && S.now - S.stateT > 5) { emitOnce('ui:restart', {}); bus.emit('ui:sfx', { kind: 'seal' }); return; }
     const act = ev.target?.closest?.('[data-act]')?.dataset.act;
+    if (act === 'next') return; // The level runtime owns forward travel, including after the ending animation.
+    if ((S.state === 'victory' || S.state === 'defeat') && S.now - S.stateT > 5) { emitOnce('ui:restart', {}); bus.emit('ui:sfx', { kind: 'seal' }); return; }
     if (!act) return;
     if (act === 'resume') { emitOnce('ui:resume', {}); bus.emit('ui:sfx', { kind: 'tick' }); resumeFallback(); }
     else if (act === 'restart') { emitOnce('ui:restart', {}); bus.emit('ui:sfx', { kind: 'seal' }); resumeFallback(); }
     else if (act === 'controls') { el.pause.classList.toggle('show-ctl'); bus.emit('ui:sfx', { kind: 'brush' }); }
   }
+  function onScreenKey(ev) {
+    if (!ev.target?.closest?.('.scr.on')) return;
+    if (screens[S.state] && ev.code === 'Tab') {
+      if (ev.type === 'keydown') cycleDialogFocus(ev, screens[S.state]); else ev.stopPropagation();
+    } else if (ev.target.closest('button, a') && ev.code !== 'Escape' && ev.code !== 'KeyP') ev.stopPropagation();
+  }
   function onKey(ev) {
+    if (screens[S.state] && ev.code === 'Tab') { cycleDialogFocus(ev, screens[S.state]); return; }
     if (S.state === 'title' && (ev.code === 'Enter' || ev.code === 'Space')) emitOnce('ui:start', {});
-    else if ((S.state === 'victory' || S.state === 'defeat') && ev.code === 'Enter') emitOnce('ui:restart', {});
-    else if (S.state === 'paused' && ev.code === 'Escape' && el.pause.classList.contains('show-ctl')) el.pause.classList.remove('show-ctl');
+    else if ((S.state === 'victory' || S.state === 'defeat') && ev.code === 'Enter') emitOnce(S.state === 'victory' && el.victory.querySelector('.go').dataset.act === 'next' ? 'ui:next' : 'ui:restart', {});
+    else if (S.state === 'paused' && ev.code === 'Escape' && el.pause.classList.contains('show-ctl')) {
+      ev.preventDefault(); ev.stopImmediatePropagation(); el.pause.classList.remove('show-ctl');
+    }
   }
   function onTitleClick(ev) {
     if (S.state !== 'title' || ev.target?.closest?.('.ctitle-realms a')) return;
     emitOnce('ui:start', {}); bus.emit('ui:sfx', { kind: 'seal' });
   }
-  addEventListener('pointerdown', onPointerDown, true);
+  addEventListener('click', onScreenClick, true);
   addEventListener('click', onTitleClick, true);
   addEventListener('keydown', onKey);
+  root.addEventListener('keydown', onScreenKey);
+  root.addEventListener('keyup', onScreenKey);
   root.addEventListener('pointerover', (ev) => { if (ev.target?.closest?.('button')) bus.emit('ui:sfx', { kind: 'hover' }); });
 
   // volume slider (brush stroke)
@@ -396,7 +416,10 @@ export function createHUD(app, opts = {}) {
 
   // graphics quality (流畅 / 均衡 / 极致): the scene applies it (core/quality.js) and answers with 'quality'
   const qualEl = root.querySelector('.pause .qual');
-  const markQ = (name) => qualEl?.querySelectorAll('.qo').forEach((o) => o.classList.toggle('on', o.dataset.q === name));
+  const markQ = (name) => qualEl?.querySelectorAll('.qo').forEach((o) => {
+    o.classList.toggle('on', o.dataset.q === name);
+    o.setAttribute('aria-pressed', String(o.dataset.q === name));
+  });
   qualEl?.addEventListener('click', (e) => {
     const q = e.target?.closest?.('.qo')?.dataset.q;
     if (!q) return;
@@ -422,6 +445,10 @@ export function createHUD(app, opts = {}) {
   const on = (type, fn) => offs.push(bus.on(type, fn));
   const autoplay = () => { if (S.state === 'boot') setState('playing'); };
   on('game:state', (p) => setState(p.state));
+  on('chapter:modal', p => {
+    if (S.state !== 'paused') return;
+    el.pause.inert = !!p.open; el.pause.setAttribute('aria-hidden', String(!!p.open));
+  });
   on('wave:start', (p) => { autoplay(); waveBanner(p); });
   on('wave:clear', (p) => { if (!p?.final) banner('风定', { no: '', en: 'The field falls still', seal: false, hold: 2.6 }); });
   on('player:hp', (p) => { autoplay(); setPlayer({ hp: p.hp, max: p.max }); });
@@ -618,7 +645,7 @@ export function createHUD(app, opts = {}) {
     stats: () => ({ tracks: tracks.size, state: S.state, kills: S.kills, perfect: S.perfect, playTime: +S.playTime.toFixed(1) }),
     dispose() {
       offs.forEach((f) => f());
-      removeEventListener('pointerdown', onPointerDown, true);
+      removeEventListener('click', onScreenClick, true);
       removeEventListener('click', onTitleClick, true);
       removeEventListener('keydown', onKey);
       ro?.disconnect();

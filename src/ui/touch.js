@@ -231,7 +231,14 @@ export function createTouchControls(app, { game, hud } = {}) {
   });
   // lifts: pointer capture sends every up/cancel to the element that took the touch
   const ends = [[zl, stickEnd, () => S.id], [zr, lookEnd, () => S.look], ...buttons.map((B) => [B.el, () => release(B), () => B.id])];
-  for (const [el, end, id] of ends) for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, (e) => { if (e.pointerId === id()) end(); });
+  for (const [el, end, id] of ends) for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, (e) => {
+    if (e.pointerId !== id()) return;
+    end();
+    // Browser cancellation is not a deliberate release-to-strike. Other held sources still own their charge.
+    const light = input.b.light, heavy = input.b.heavy;
+    if (el === btn.light.el && t !== 'pointerup' && game.player?.state === 'charge' &&
+        !(light._raw || light._pad || light._vd || heavy.down || heavy._raw || heavy._pad || heavy._vd)) game.player.clearQueuedInput();
+  });
 
   function releaseAll() {
     stickEnd(); lookEnd();
@@ -244,12 +251,15 @@ export function createTouchControls(app, { game, hud } = {}) {
   // ---------------------------------------------------------------- page behaviour on touch
   const noDefault = (e) => e.preventDefault();
   layer.addEventListener('contextmenu', noDefault);
-  // no scroll, rubber-band or pinch-zoom anywhere in the game (the volume slider runs on pointer events)
-  document.addEventListener('touchmove', noDefault, { passive: false });
-  document.addEventListener('gesturestart', noDefault);
+  // Keep combat gestures on the controls. Modal books/settings must retain native scrolling.
+  layer.addEventListener('touchmove', noDefault, { passive: false });
+  layer.addEventListener('gesturestart', noDefault);
   // going to the background mid-fight pauses (on touch there is no pointer lock to lose)
   const onVis = () => { if (!document.hidden) return; if (root.dataset.state === 'playing') game.setPaused?.(true); releaseAll(); };
   document.addEventListener('visibilitychange', onVis);
+  const interrupt = () => { releaseAll(); game.clearInput?.(); };
+  addEventListener('blur', interrupt);
+  const offModal = bus.on('chapter:modal', ({ open }) => { if (open) interrupt(); });
   // the tap that leaves the title also asks for full screen in landscape (Android, iPad; iPhone Safari has no API).
   // S.state is last frame's: the HUD has already turned this very tap into ui:start by the time we see it.
   let fsArmed = false;
@@ -314,9 +324,9 @@ export function createTouchControls(app, { game, hud } = {}) {
     dispose() {
       releaseAll();
       offFocus?.();
+      offModal?.(); removeEventListener('blur', interrupt);
       removeEventListener('resize', layout); removeEventListener('orientationchange', layout);
       removeEventListener('pointerdown', onDown, true); removeEventListener('pointerup', onUp, true);
-      document.removeEventListener('touchmove', noDefault); document.removeEventListener('gesturestart', noDefault);
       document.removeEventListener('visibilitychange', onVis);
       app.remove(sys);
       layer.remove(); rot.remove();

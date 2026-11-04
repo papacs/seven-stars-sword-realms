@@ -39,7 +39,7 @@ const PAD_MAP = Object.entries({ dodge: [0], draw: [1], light: [2], heavy: [3, 7
 
 const TOUCH_LOOK_RATE = 28;   // 1/s: a touch drag reaches the camera over a few frames (smooths 60 Hz touch sampling)
 
-function makeButton() { return { down: false, pressed: false, released: false, held: 0, pressT: -1, _p: 0, _r: 0, _raw: false, _sources: new Set(), _pad: false, _vd: false, _vp: 0, _td: false }; }
+function makeButton() { return { down: false, pressed: false, released: false, held: 0, pressT: -1, _p: 0, _r: 0, _raw: false, _sources: new Set(), _pad: false, _padBlocked: false, _vd: false, _vp: 0, _td: false }; }
 
 export class Input {
   constructor(canvas, { sensitivity = 0.0022, pointerLock = true } = {}) {
@@ -62,6 +62,7 @@ export class Input {
     this._wheel = 0;
     this._padMove = new THREE.Vector2();
     this._padLook = new THREE.Vector2();
+    this._padMoveBlocked = this._padLookBlocked = false;
     this._any = 0;
     this.virtual = this._makeVirtual();
     this.touch = this._makeTouch();
@@ -162,12 +163,15 @@ export class Input {
     this.virtual.clear();
     for (const a of ACTIONS) {
       const b = this.b[a], released = b.down;
+      b._padBlocked ||= b._pad;
       b._sources.clear();
       b.down = b.pressed = b._raw = b._pad = b._vd = b._td = false;
       b.held = b._p = b._vp = 0; b.pressT = -1;
       b.released = released; b._r = released ? 1 : 0;
     }
     this.move.set(0, 0); this.look.set(0, 0); this._mouseLook.set(0, 0);
+    this._padMoveBlocked ||= this._padMove.lengthSq() > 0;
+    this._padLookBlocked ||= this._padLook.lengthSq() > 0;
     this._padMove.set(0, 0); this._padLook.set(0, 0);
     this.zoom = this._wheel = this._any = 0; this.anyPressed = false;
   }
@@ -189,7 +193,10 @@ export class Input {
     let pad = null;
     if (pads) for (const p of pads) if (p && p.connected && p.mapping === 'standard') { pad = p; break; }
     const dz = (v) => (Math.abs(v) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82);
-    const lx = dz(pad?.axes[0] ?? 0), ly = dz(pad?.axes[1] ?? 0), rx = dz(pad?.axes[2] ?? 0), ry = dz(pad?.axes[3] ?? 0);
+    let lx = dz(pad?.axes[0] ?? 0), ly = dz(pad?.axes[1] ?? 0), rx = dz(pad?.axes[2] ?? 0), ry = dz(pad?.axes[3] ?? 0);
+    // Unlike key events, polling still sees controls held through pause/blur. Require a release before re-arming.
+    if (this._padMoveBlocked) { this._padMoveBlocked = !!(lx || ly); lx = ly = 0; }
+    if (this._padLookBlocked) { this._padLookBlocked = !!(rx || ry); rx = ry = 0; }
     this._padMove.set(lx, -ly);
     if (rx || ry) {
       // response curve: fine aim near the centre, fast turns at full deflection
@@ -204,6 +211,7 @@ export class Input {
         if (btn && (btn.pressed || btn.value > 0.5)) { down = true; break; }
       }
       const b = this.b[a];
+      if (b._padBlocked) { b._padBlocked = down; down = false; }
       if (down && !b._pad) { b._p++; this._any++; }
       if (!down && b._pad) b._r++;
       b._pad = down;

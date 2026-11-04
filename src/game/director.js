@@ -143,7 +143,7 @@ export class Director {
 
   isLastKill(e) {
     const g = this.game;
-    if (this.pending.length) return false;
+    if (!g.player.alive || this.pending.length) return false;
     let alive = 0;
     for (const o of g.enemies) if (o.alive && o.active && o !== e) alive++;
     return alive === 0 && !!WAVES[this.wave];

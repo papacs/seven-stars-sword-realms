@@ -1,3 +1,5 @@
+import { cycleDialogFocus, restoreDialogFocus } from '../ui/dialog-focus.js';
+
 // Shared settings for the story and every practice map.
 export function createSoundPanel(game, root, { isAllowed, open, close }) {
   const $ = s => root.querySelector(s);
@@ -47,9 +49,8 @@ export function createSoundPanel(game, root, { isAllowed, open, close }) {
     if (!isAllowed() || (game.chapter?.modal && !soundOpen)) return;
     if (soundOpen) {
       hide(); close();
-      const target = previousFocus?.isConnected && !previousFocus.closest('[hidden]') && previousFocus.getClientRects().length
-        ? previousFocus : game.paused ? pauseMenu?.querySelector('button') : $('[data-do="audio"]');
-      target?.focus({ preventScroll: true }); return;
+      restoreDialogFocus(previousFocus, game.paused ? pauseMenu?.querySelector('button') : $('[data-do="audio"]'));
+      return;
     }
     previousFocus = document.activeElement;
     soundOpen = true; open(); $('.caudiopanel').hidden = false;
@@ -105,15 +106,7 @@ export function createSoundPanel(game, root, { isAllowed, open, close }) {
 
   addEventListener('keydown', e => {
     if (soundOpen) {
-      if (e.code === 'Tab') {
-        e.preventDefault();
-        const fields = [...$('.caudiopanel').querySelectorAll('button:not([disabled]), input:not([disabled])')]
-          .filter(field => !field.closest('[hidden]') && field.getClientRects().length);
-        const index = fields.indexOf(document.activeElement);
-        const next = index < 0 ? (e.shiftKey ? fields.length - 1 : 0)
-          : (index + (e.shiftKey ? -1 : 1) + fields.length) % fields.length;
-        fields[next]?.focus({ preventScroll: true });
-      }
+      if (cycleDialogFocus(e, $('.caudiopanel'))) return;
       if (!e.repeat && e.code === 'Escape') { e.preventDefault(); toggleSound(); }
       e.stopImmediatePropagation(); return;
     }

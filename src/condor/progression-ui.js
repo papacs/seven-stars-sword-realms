@@ -1,4 +1,5 @@
 import { SWORD_INSCRIPTIONS } from './sword-build.js';
+import { cycleDialogFocus } from '../ui/dialog-focus.js';
 import './progression-ui.css';
 
 const GLYPHS = { chain: '连', break: '破', counter: '锋', qi: '气', guard: '守', dew: '露' };
@@ -83,13 +84,7 @@ export function createProgressionUI(game, root, { onSelect, onClose, onOpen }) {
     }
     // Keep shortcuts out of gameplay; Enter works only on the focused native button.
     event.stopImmediatePropagation();
-    if (event.code === 'Tab') {
-      event.preventDefault();
-      const buttons = [...overlay.querySelectorAll('button:not([disabled])')];
-      const index = buttons.indexOf(document.activeElement);
-      const next = index < 0 ? (event.shiftKey ? buttons.length - 1 : 0) : (index + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length;
-      buttons[next]?.focus({ preventScroll: true }); return;
-    }
+    if (cycleDialogFocus(event, overlay)) return;
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code === 'Escape' || event.code === 'KeyG') { event.preventDefault(); onClose?.(); return; }
     const index = ['Digit1', 'Digit2', 'Digit3'].indexOf(event.code);

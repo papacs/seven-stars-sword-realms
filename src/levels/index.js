@@ -21,11 +21,11 @@ export function levelIdFromEnv() {
     // a worker's location is its script URL (no ?level=): it defaults here and is told its level with each job
     const q = new URLSearchParams(globalThis.location?.search ?? '');
     const id = q.get('level') ?? { town: 'town', citizens: 'town' }[q.get('scene')];   // the town test scenes need its layout
-    if (id && LEVELS[id]) return id;
+    if (id && Object.hasOwn(LEVELS, id)) return id;
   } catch { /* no location */ }
   return LEVEL_ORDER[0];
 }
-export const getLevel = (id) => LEVELS[id] ?? LEVELS[LEVEL_ORDER[0]];
+export const getLevel = (id) => Object.hasOwn(LEVELS, id) ? LEVELS[id] : LEVELS[LEVEL_ORDER[0]];
 export const LEVEL = getLevel(levelIdFromEnv());
 
 export function levelUrl(id) {

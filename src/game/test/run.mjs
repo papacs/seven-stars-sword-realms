@@ -331,6 +331,15 @@ test('dodge grants i-frames inside the window only', () => {
   }
   assert(sawI && !sawAfter, `in=${sawI} after=${sawAfter}`);
 });
+
+test('releasing a charged sword and dodging in the same frame prioritizes the dodge', () => {
+  const g = makeGame(), inp = makeInput(), P = g.player;
+  P.startCharge(); P.chargeT = 0.8;
+  inp.press('dodge'); step(g, inp); inp.release('dodge');
+  assert(P.state === 'dodge', `release must not swallow the dodge: ${P.state}`);
+  step(g, inp, 90);
+  assert(P.state === 'loco' && !P.strike, 'the cancelled heavy must not replay after the dodge');
+});
 test('the special needs a full focus meter', () => {
   const g = makeGame(), inp = makeInput(), P = g.player;
   inp.press('special'); step(g, inp); inp.release('special'); step(g, inp);
@@ -457,6 +466,28 @@ test('posture break staggers, and staggered enemies take bonus damage', () => {
   assert(near(hp - e.hp, 15), `damage ${hp - e.hp}`);
 });
 
+test('a travelling sword wave killing the last enemy after player death preserves defeat', () => {
+  const g = makeGame(), P = g.player, e = addEnemy(g);
+  const d = g.director = new Director(g);
+  d.state = 'fight'; d.wave = 0; d.gameState = g.state = 'playing';
+  let cameraMode;
+  g.camera.setMode = mode => { cameraMode = mode; };
+  const offDeath = bus.on('player:death', () => d.onPlayerDeath());
+  try {
+    assert(d.isLastKill(e), 'a living player can still clear the last enemy');
+    g.combat.qi.push({ pos: V(0, 1, 0), prev: V(0, 1, 0), dir: V(0, 0, 1), speed: 32,
+      life: 1, age: 0, hit: new Set(), owner: P, damage: 100, posture: 0, radius: .72 });
+    P.hp = 1;
+    g.combat.enemyHits(e, P, V(0, 1, 0), 'torso', { damage: 10, posture: 0, kind: 'enemy' });
+    assert(!P.alive && d.state === 'defeat' && cameraMode === 'defeat', 'the enemy strike must begin defeat');
+    g.combat.update(.1, .1);
+    assert(!e.alive, 'the already launched wave must finish its target');
+    assert(d.state === 'defeat' && cameraMode === 'defeat', 'a posthumous kill must not replace defeat with a clear or kill camera');
+    d.update(4);
+    assert(d.state === 'defeatWait' && g.state === 'defeat', 'the normal retry screen must remain reachable');
+  } finally { offDeath(); }
+});
+
 // ------------------------------------------------------------------------------------------------ input
 test('retrying an arena removes airborne and stuck arrows and disposes their visuals', () => {
   const g = makeGame(); g.spawn = { x: 0, z: 0, yaw: 0 };
@@ -466,6 +497,19 @@ test('retrying an arena removes airborne and stuck arrows and disposes their vis
   Game.prototype.resetArena.call(g);
   assert(g.combat.qi.length === 0 && g.combat.arrows.length === 0, 'old projectiles must not enter a retried wave');
   assert(disposed === 2, 'both airborne and grounded arrow visuals must be released');
+});
+
+test('retrying during an execution clears cinematic invulnerability and the pinned target', () => {
+  const g = makeGame(), P = g.player;
+  g.spawn = { x: 0, z: 0, yaw: 0 };
+  const target = addEnemy(g); P.startExecute(target);
+  assert(P.invulnerable && P.execTarget === target, 'execution must protect its cinematic');
+  Game.prototype.resetArena.call(g);
+  assert(!P.invulnerable && !P.execTarget && !P.execCounter, 'a restarted fight must release execution state');
+  const attacker = addEnemy(g, 'archer');
+  const hp = P.hp;
+  g.combat._arrowHits({ pos: V(0, 1, 0), vel: V(0, 0, -10), owner: attacker }, P);
+  assert(P.hp < hp, 'the revived player must be vulnerable to the next fight');
 });
 
 test('returning to title from pause clears suspension and queued input before the next start', () => {
@@ -545,6 +589,56 @@ test('gamepad aliases combine trigger/button sources and disconnect releases hel
     pads = []; inp.update(DT);
     assert(!inp.b.heavy.down && inp.b.heavy.released, 'disconnect must release the action');
   } finally {
+    if (descriptor) Object.defineProperty(nav, 'getGamepads', descriptor); else delete nav.getGamepads;
+  }
+});
+
+test('holding the gamepad pause button toggles once, then requires a new press to resume', () => {
+  const nav = globalThis.navigator, descriptor = Object.getOwnPropertyDescriptor(nav, 'getGamepads');
+  const pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 12 }, () => ({ pressed: false, value: 0 })) };
+  Object.defineProperty(nav, 'getGamepads', { configurable: true, value: () => [pad] });
+  const g = makeGame();
+  g.input = new Input(null, { pointerLock: false }); g.state = 'playing'; g.paused = false;
+  g.clearInput = () => Game.prototype.clearInput.call(g);
+  g.setPaused = on => Game.prototype.setPaused.call(g, on);
+  g.director.setGameState = state => { g.state = state; };
+  const frame = () => { g.input.update(DT); Game.prototype._meta.call(g, g.input); };
+  try {
+    pad.buttons[9].pressed = true; frame();
+    assert(g.paused, 'Start must pause the game');
+    for (let i = 0; i < 10; i++) { frame(); assert(g.paused, 'a held Start must not unpause on the following frame'); }
+    pad.buttons[9].pressed = false; frame();
+    assert(g.paused, 'releasing Start does not resume');
+    pad.buttons[9].pressed = true; frame();
+    assert(!g.paused, 'a fresh Start press resumes');
+    for (let i = 0; i < 10; i++) { frame(); assert(!g.paused, 'holding the resume press must not pause again'); }
+  } finally {
+    g.input.dispose();
+    if (descriptor) Object.defineProperty(nav, 'getGamepads', descriptor); else delete nav.getGamepads;
+  }
+});
+
+test('cleared gamepad buttons and sticks stay idle until each returns to neutral', () => {
+  const nav = globalThis.navigator, descriptor = Object.getOwnPropertyDescriptor(nav, 'getGamepads');
+  const pad = { connected: true, mapping: 'standard', axes: [1, 0, 1, 0], buttons: Array.from({ length: 12 }, () => ({ pressed: false, value: 0 })) };
+  Object.defineProperty(nav, 'getGamepads', { configurable: true, value: () => [pad] });
+  const inp = new Input(null);
+  try {
+    pad.buttons[2].pressed = true; inp.update(DT);
+    assert(inp.b.light.down && inp.move.lengthSq() > 0 && inp.look.lengthSq() > 0);
+    for (let i = 0; i < 5; i++) {
+      inp.clear(); inp.update(DT);
+      assert(!inp.b.light.down && !inp.b.light.pressed && !inp.anyPressed, 'clearing a modal must not synthesize a new sword press');
+      assert(inp.move.lengthSq() === 0 && inp.look.lengthSq() === 0, 'held sticks must not leak into resumed movement or camera');
+    }
+    pad.buttons[2].pressed = false; pad.axes[0] = 0; inp.update(DT);
+    pad.buttons[2].pressed = true; pad.axes[0] = 1; inp.update(DT);
+    assert(inp.b.light.pressed && inp.move.lengthSq() > 0, 'released controls must work without waiting for the other stick');
+    assert(inp.look.lengthSq() === 0, 'a still-held look stick stays suppressed');
+    pad.axes[2] = 0; inp.update(DT); pad.axes[2] = 1; inp.update(DT);
+    assert(inp.look.lengthSq() > 0, 'the look stick works after returning to centre');
+  } finally {
+    inp.dispose();
     if (descriptor) Object.defineProperty(nav, 'getGamepads', descriptor); else delete nav.getGamepads;
   }
 });

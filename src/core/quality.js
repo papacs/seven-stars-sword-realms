@@ -17,16 +17,21 @@ export const QUALITY = {
 export function getQuality() {
   try {
     const q = new URLSearchParams(location.search).get('q');
-    if (q && QUALITY[q]) return q;
+    if (q && Object.hasOwn(QUALITY, q)) return q;
     const s = localStorage.getItem('wx.quality');
-    if (s && QUALITY[s]) return s;
+    if (s && Object.hasOwn(QUALITY, s)) return s;
   } catch { /* storage blocked */ }
   return LEVEL.id === 'niujia' ? 'low' : 'med';
 }
 
 export function applyQuality(app, name, { grass = null } = {}) {
-  const Q = QUALITY[name] ?? QUALITY.med;
+  if (!Object.hasOwn(QUALITY, name)) name = 'med';
+  const Q = QUALITY[name];
   app.quality = { name, ...Q };
+  if (app.perf) {
+    app.perf.scale = Math.min(1, Math.max(Q.minScale / Q.scale, app.perf.scale));
+    app.perf.acc = 0; app.perf.n = 0;
+  }
   const p = app.pipeline;
   if (p) {
     p.params.aa = 'taa';             // every preset: TAA (switching AA later would recompile the final pass mid-play)

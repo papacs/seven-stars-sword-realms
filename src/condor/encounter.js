@@ -37,16 +37,19 @@ export function createEncounterExperience(app, game, root) {
   const result = document.createElement('section'); result.className = 'cresult'; result.hidden = true;
   result.setAttribute('role', 'status');
   root.append(panel, result);
-  let current = null, summaryTime = 0, refresh = 0;
+  let current = null, summaryTime = 0, refresh = 0, rewardedWave = 0, rewardedThisAttempt = false;
   function record(event, amount) {
     if (!current || game.state !== 'playing' || game.chapter?.modal || !game.player.alive) return;
     if (current.record(event, amount)) {
-      game.swordArts.earn(2, '试招有成'); game.player.gainFocus(30);
+      if (rewardedWave !== current.index) {
+        rewardedWave = current.index; rewardedThisAttempt = true;
+        game.swordArts.earn(2, '试招有成'); game.player.gainFocus(30);
+      }
       panel.classList.add('complete'); bus.emit('ui:sfx', { kind: 'seal' });
     }
   }
   bus.on('wave:start', p => {
-    current = new Encounter(p.index, p.title, game.time); summaryTime = 0;
+    current = new Encounter(p.index, p.title, game.time); summaryTime = 0; rewardedThisAttempt = false;
     panel.classList.remove('complete'); result.hidden = true;
   });
   bus.on('player:parry', p => { if (p.perfect) record('parry'); });
@@ -61,20 +64,23 @@ export function createEncounterExperience(app, game, root) {
     const { best, improved } = records.record(level.id, current.index, s);
     if (improved) try { localStorage.setItem(storageKey, JSON.stringify(records.bests)); storedLocally = true; } catch { storedLocally = false; }
     const gap = best.score - s.score;
+    const trialSummary = s.complete ? (rewardedThisAttempt ? '试招已成 · 带着新的剑意继续前行' : '试招再成 · 本场奖励已领') : '下场试试招架与闪避，借来势凝成剑意';
     result.dataset.rank = s.rank; result.dataset.score = String(s.score);
-    result.innerHTML = `<small>${current.title} · 战斗小结</small><h2><span class="cbattle-rank">${s.rank}</span> · ${s.title}</h2><p class="cbattle-score" title="${SCORE_RULES}"><b>${s.score}</b> 分 · ${improved ? '刷新最佳' : gap ? `距最佳 ${gap} 分` : '追平最佳'}</p><div><b>${s.seconds}<i>用时 / 秒</i></b><b>${s.parries}<i>精准招架</i></b><b>${s.evades}<i>极限闪避</i></b></div><p class="ccounter-result">借势回锋 <b>${s.counters}</b> 次 · 受到伤害 ${Math.round(s.damage)}<br>剑境 ${s.arts} 次 · 制敌 ${s.kills} 人</p><p class="cbattle-best">${level.title} · 第 ${current.index} 场<br>${storedLocally ? '本机本场最佳' : '本次本场最佳（未保存）'} ${best.rank} · ${best.score} 分<br>受伤少、回锋多、用时快可提高评分</p><p>${s.complete ? '试招已成 · 带着新的剑意继续前行' : '下场试试招架与闪避，借来势凝成剑意'}</p>`;
+    result.innerHTML = `<small>${current.title} · 战斗小结</small><h2><span class="cbattle-rank">${s.rank}</span> · ${s.title}</h2><p class="cbattle-score" title="${SCORE_RULES}"><b>${s.score}</b> 分 · ${improved ? '刷新最佳' : gap ? `距最佳 ${gap} 分` : '追平最佳'}</p><div><b>${s.seconds}<i>用时 / 秒</i></b><b>${s.parries}<i>精准招架</i></b><b>${s.evades}<i>极限闪避</i></b></div><p class="ccounter-result">借势回锋 <b>${s.counters}</b> 次 · 受到伤害 ${Math.round(s.damage)}<br>剑境 ${s.arts} 次 · 制敌 ${s.kills} 人</p><p class="cbattle-best">${level.title} · 第 ${current.index} 场<br>${storedLocally ? '本机本场最佳' : '本次本场最佳（未保存）'} ${best.rank} · ${best.score} 分<br>受伤少、回锋多、用时快可提高评分</p><p>${trialSummary}</p>`;
     current = null; summaryTime = 7;
   });
-  bus.on('player:death', () => { current = null; summaryTime = 0; });
-  bus.on('game:state', p => { if (p.state === 'title') { current = null; summaryTime = 0; } });
+  // Manual retries keep resources, so keep the paid trial too. A real defeat offers the teaching bonus again.
+  bus.on('player:death', () => { current = null; summaryTime = 0; rewardedWave = 0; });
+  bus.on('game:state', p => { if (p.state === 'title') { current = null; summaryTime = 0; rewardedWave = 0; } });
   app.add({ update(dt, t, a, raw = dt) {
     const visible = game.state === 'playing' && !game.paused && !game.chapter?.modal;
     panel.hidden = !visible || !current;
     result.hidden = !visible || summaryTime <= 0;
     if (visible) summaryTime = Math.max(0, summaryTime - raw);
     refresh += raw; if (!current || refresh < .2) return; refresh = 0;
-    panel.querySelector('b').textContent = current.complete ? '试招有成 · 已获奖励' : current.trial.label;
-    panel.querySelector('p').textContent = current.complete ? '剑意 +2 · 真气 +30' : current.trial.hint;
+    panel.querySelector('small').textContent = rewardedWave === current.index && !rewardedThisAttempt ? '本场试招 · 奖励已领，可继续练习' : '本场试招 · 额外剑意 +2 / 真气 +30';
+    panel.querySelector('b').textContent = current.complete ? (rewardedThisAttempt ? '试招有成 · 已获奖励' : '试招有成 · 奖励已领') : current.trial.label;
+    panel.querySelector('p').textContent = current.complete ? (rewardedThisAttempt ? '剑意 +2 · 真气 +30' : '本次练习已达成，重来不重复领取') : current.trial.hint;
     const remaining = game.enemies.filter(e => e.active && e.alive).length + game.director.pending.length;
     panel.querySelector('span').textContent = `${current.title} · 余敌 ${remaining}`;
   } });

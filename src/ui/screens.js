@@ -95,7 +95,7 @@ ${FILTERS}
   <div class="go"><div class="ln m"></div><div class="t"><b>点击 · 启程</b><i>click to begin</i></div><div class="ln r m"></div></div>
 </div>
 
-<div class="scr pause">
+<div class="scr pause" role="dialog" aria-label="暂停菜单" aria-modal="true">
   <div class="shade"></div>
   <div class="pn">
     <div class="hd">歇<small>PAUSED</small></div>
@@ -104,7 +104,7 @@ ${FILTERS}
       <button data-act="restart"><b>重来</b><i>restart</i></button>
       <button data-act="controls"><b>招式</b><i>controls</i></button>
       <div class="vol"><b>声</b><div class="sl"><div class="tr m"></div><div class="fl m"></div></div><i>volume</i></div>
-      <div class="qual"><b>画</b><span class="qo" data-q="low">流畅</span><span class="qo" data-q="med">均衡</span><span class="qo" data-q="high">极致</span><i>quality</i></div>
+      <div class="qual"><b>画</b><button type="button" class="qo" data-q="low" aria-pressed="false">流畅</button><button type="button" class="qo" data-q="med" aria-pressed="false">均衡</button><button type="button" class="qo" data-q="high" aria-pressed="false">极致</button><i>quality</i></div>
       <div class="ctl">${CONTROLS.map(([k, zh, en]) => `<kbd>${k}</kbd><span>${zh}<i>${en}</i></span>`).join('')}</div>
     </div>
   </div>
@@ -116,13 +116,13 @@ ${FILTERS}
   <div class="st"></div>
   <div class="body"></div>
   <div class="tr"></div>
-  <div class="go" data-act="restart"></div>
+  <button type="button" class="go" data-act="restart"></button>
 </div>
 <div class="scr end defeat">
   <div class="shade"></div>
   <div class="body"></div>
   <div class="tr"></div>
-  <div class="go" data-act="restart"></div>
+  <button type="button" class="go" data-act="restart"></button>
 </div>`;
 
 /** Fill an ending screen with its poem. Lines are vertical columns read right-to-left. */

@@ -229,10 +229,10 @@ export const HUD_CSS = /* css */`
 .wx .pause.on { pointer-events: auto; transition-duration: .5s; }
 .wx .pause .shade { background: linear-gradient(90deg, rgba(8,7,5,.86), rgba(8,7,5,.6) 38%, rgba(8,7,5,.28) 70%, rgba(8,7,5,.2));
   -webkit-backdrop-filter: blur(3px) saturate(.75); backdrop-filter: blur(3px) saturate(.75); }
-.wx .pause .pn { position: absolute; left: clamp(28px, 11vw, 220px); top: 50%; transform: translateY(-50%); display: flex; gap: clamp(26px, 4vw, 70px); align-items: flex-start; }
+.wx .pause .pn { position: absolute; left: clamp(28px, 11vw, 220px); top: 50%; transform: translateY(-50%); display: flex; gap: clamp(26px, 4vw, 70px); align-items: flex-start; max-width: calc(100vw - clamp(28px, 11vw, 220px) - 20px); max-height: 86vh; overflow: auto; overscroll-behavior: contain; padding: 8px; }
 .wx .pause .hd { writing-mode: vertical-rl; font: clamp(80px, 13vh, 150px)/1 var(--f-brush); color: var(--ink-hi); filter: url(#wx-ink); opacity: .95; }
 .wx .pause .hd small { display: block; font: italic 500 13px/1 var(--f-latin); letter-spacing: .5em; color: var(--ink-dim); margin-right: 14px; }
-.wx .pause .mn { display: flex; flex-direction: column; gap: clamp(8px, 1.6vh, 16px); padding-top: 8px; }
+.wx .pause .mn { display: flex; flex-direction: column; gap: clamp(8px, 1.6vh, 16px); padding-top: 8px; min-width: 0; }
 .wx .pause button { all: unset; position: relative; cursor: pointer; display: flex; align-items: baseline; gap: 16px; padding: 6px 2px 10px; color: var(--ink); }
 .wx .pause button b { font: 400 clamp(26px, 3.6vh, 38px)/1 var(--f-brush); letter-spacing: .2em; }
 .wx .pause button i { font: italic 500 clamp(13px, 1.6vh, 16px)/1 var(--f-latin); letter-spacing: .3em; color: var(--ink-dim); text-transform: uppercase; }
@@ -242,12 +242,14 @@ export const HUD_CSS = /* css */`
   -webkit-mask-composite: source-in; mask-composite: intersect; transition: -webkit-mask-position .45s var(--ease-brush), mask-position .45s var(--ease-brush); opacity: .9; }
 .wx .pause button:hover::after, .wx .pause button:focus-visible::after, .wx .pause button.sel::after { -webkit-mask-position: 0 0, 0 0; mask-position: 0 0, 0 0; }
 .wx .pause button:hover b, .wx .pause button.sel b { color: var(--ink-hi); text-shadow: 0 0 18px rgba(255,220,170,.25); }
-.wx .pause .qual { display: flex; align-items: center; gap: 14px; margin-top: 2px; padding-left: 2px; pointer-events: auto; }
+.wx .pause .qual { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 2px; padding-left: 2px; pointer-events: auto; }
 .wx .pause .qual b { font: 400 clamp(20px, 2.6vh, 28px)/1 var(--f-brush); letter-spacing: .2em; color: var(--ink); margin-right: 4px; }
 .wx .pause .qual i { font: italic 500 13px/1 var(--f-latin); letter-spacing: .3em; color: var(--ink-dim); text-transform: uppercase; margin-left: 6px; }
-.wx .pause .qual .qo { font: 400 clamp(16px, 2.1vh, 22px)/1 var(--f-brush); color: var(--ink-dim); cursor: pointer; padding: 4px 2px; border-bottom: 2px solid transparent; transition: color .2s, border-color .2s; }
+.wx .pause .qual .qo { font: 400 clamp(16px, 2.1vh, 22px)/1 var(--f-brush); color: var(--ink-dim); cursor: pointer; padding: 4px 2px; border-bottom: 2px solid transparent; transition: color .2s, border-color .2s; white-space: nowrap; }
 .wx .pause .qual .qo:hover { color: var(--ink-hi); }
 .wx .pause .qual .qo.on { color: var(--ink-hi); border-bottom-color: var(--verm); }
+.wx .pause .qual .qo::after { display: none; }
+.wx .pause .qual .qo:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 .wx .pause .vol { display: flex; align-items: center; gap: 16px; margin-top: 4px; padding-left: 2px; }
 .wx .pause .vol b { font: 400 clamp(20px, 2.6vh, 28px)/1 var(--f-brush); letter-spacing: .2em; color: var(--ink); }
 .wx .pause .vol i { font: italic 500 13px/1 var(--f-latin); letter-spacing: .3em; color: var(--ink-dim); text-transform: uppercase; }
@@ -261,6 +263,7 @@ export const HUD_CSS = /* css */`
 .wx .pause .ctl { display: none; grid-template-columns: auto auto; gap: 9px 18px; align-items: baseline; margin-top: 10px; padding: 14px 4px 0; }
 .wx .pause.show-ctl .ctl { display: grid; }
 .wx .pause .ft { position: absolute; left: clamp(28px, 11vw, 220px); bottom: 7vh; font: italic 400 13px/1.6 var(--f-latin); letter-spacing: .24em; color: var(--ink-dim); }
+@media(max-height:520px) { .wx .pause .ft { display: none; } }
 
 /* endings */
 .wx .end .shade { background: radial-gradient(ellipse 70% 90% at 50% 45%, rgba(8,7,5,.35), rgba(8,7,5,.7) 70%, rgba(8,7,5,.9)); }
@@ -283,8 +286,9 @@ export const HUD_CSS = /* css */`
 .wx .end .st div { text-align: center; }
 .wx .end .st b { display: block; font: 400 clamp(22px, 2vw, 30px)/1 var(--f-brush); color: var(--ink-hi); }
 .wx .end .st i { display: block; margin-top: 6px; font: 400 12px/1 var(--f-serif); letter-spacing: .4em; padding-left: .4em; color: var(--ink-dim); font-style: normal; }
-.wx .end .go { position: absolute; left: 50%; bottom: 7vh; transform: translateX(-50%); text-align: center; opacity: 0; pointer-events: none; }
-.wx .end.on .go { animation: wx-rise 1.4s var(--ease-ink) 5.6s forwards; }
+.wx .end .go { all: unset; position: absolute; left: 50%; bottom: 7vh; transform: translateX(-50%); text-align: center; opacity: 0; pointer-events: none; cursor: pointer; }
+.wx .end.on .go { pointer-events: auto; animation: wx-rise 1.4s var(--ease-ink) 5.6s forwards; }
+.wx .end .go:focus-visible { outline: 2px solid var(--gold); outline-offset: 8px; }
 .wx .end .go b { display: block; font: 400 clamp(18px, 1.6vw, 24px)/1 var(--f-brush); letter-spacing: .6em; padding-left: .6em; color: var(--ink); animation: wx-breathe 3.6s ease-in-out infinite; }
 .wx .end .go i { display: block; margin-top: 8px; font: italic 400 13px/1 var(--f-latin); letter-spacing: .38em; padding-left: .38em; color: var(--ink-dim); }
 

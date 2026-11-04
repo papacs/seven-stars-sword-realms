@@ -354,8 +354,8 @@ export class Player extends Actor {
       this.game.combat?.chargeReady(this);
     }
     const held = input.b.light.down || input.b.heavy.down;
-    if (!held || this.chargeT > 1.6) this.startHeavy(clamp((this.chargeT - 0.15) / 0.6, 0, 1));
-    else if (this.want('dodge', 0.2)) { this.consume('dodge'); this.startDodge(); }
+    if (this.want('dodge', 0.2)) { this.consume('dodge'); this.startDodge(); }
+    else if (!held || this.chargeT > 1.6) this.startHeavy(clamp((this.chargeT - 0.15) / 0.6, 0, 1));
   }
 
   _makeStrike(name, m, dmgMul = 1) {
@@ -687,6 +687,7 @@ export class Player extends Actor {
     this.clearCounter();
     this.hp = this.maxHp; this.alive = true; this.posture = 0;
     this.state = 'loco'; this.strike = null; this.blocking = false; this.iframes = false; this.hop = 0; this.leap = null;
+    this.invulnerable = false; this.execTarget = null; this.execCounter = null; this.execStabbed = false;
     this.frozenPose = false;
     this.stopAction(0.1);
     bus.emit('player:hp', { hp: this.hp, max: this.maxHp });
