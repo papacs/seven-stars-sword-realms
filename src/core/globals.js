@@ -69,6 +69,7 @@ export const G = {
   // misc
   uCamPos: { value: new THREE.Vector3() },
   uResolution: { value: new THREE.Vector2(1, 1) },
+  uSceneResolution: { value: new THREE.Vector2(1, 1) }, // scaled scene target; VFX screen UVs and pixel widths
 
   // ---- legacy aliases (same objects) used by early stubs; prefer the bible names above ----
   uFogColor: fogCool,

@@ -33,7 +33,7 @@
 // (WebGLTextures.supportsInvalidateFramebuffer); elsewhere the MSAA renderbuffer keeps its contents.
 import * as THREE from 'three';
 import { G } from './globals.js';
-import { fsPass, makeRT, postMaterial, POST_GLSL } from './postCommon.js';
+import { fsPass, makeRT, postMaterial, POST_GLSL, preparePasses } from './postCommon.js';
 import { VolumetricPass } from './postVolumetric.js';
 import { AOPass } from './postAO.js';
 import { BloomPass } from './postBloom.js';
@@ -50,7 +50,8 @@ const DEFAULTS = {
   // keyframed by the environment (bible §3.4)
   exposure: 1.05, bloom: 0.055, vol: 0.85, warm: 1.0,
   // constants (bible §2.4.7)
-  ao: 0.55, sat: 1.10, hueKeep: 0.4, ca: 0.0065, vigFloor: 0.68, grain: 0.028, sharpen: 0.35, taaSharpen: 0.25,
+  // Keep fine foliage and silhouettes clear; combat still adds its short impact pulses.
+  ao: 0.55, sat: 1.10, hueKeep: 0.4, ca: 0.002, vigFloor: 0.68, grain: 0.012, sharpen: 0.35, taaSharpen: 0.25,
   // state that other modules may also drive directly (combined with fx.* by max)
   fade: 0, fadeMist: 0, letterbox: 0, lowHealth: 0,
   // bloom
@@ -203,11 +204,27 @@ export class Pipeline {
     this.ao.setSize(hw, hh);
     this.bloomPass.setSize(hw, hh);
     G.uResolution.value.set(W, H);
+    G.uSceneResolution.value.set(SW, SH);
     G.uCopyTexel.value.set(1 / hw, 1 / hh);
     Object.assign(this.perf, { W, H, hw, hh });
   }
 
   stats() { return { ...this.perf, gpu: this.profiler.snapshot() }; }
+
+  // Submit independent shaders while terrain jobs run. The volume march depends on
+  // actual shadow maps and the canvas uses a different output color space.
+  preparePost() {
+    const bloom = this.bloomPass;
+    const materials = [this.copyMat, bloom.bright, bloom.down, bloom.up, this.composite];
+    if (this._taaOn) materials.push(this.taa.mat);
+    if (this.params.vol > 0) materials.push(this.vol.blur, this.vol.temporal);
+    if (this.params.ao > 0) {
+      this.ao.samples = Math.max(4, this.params.aoSamples | 0);
+      this.ao.prepare();
+      materials.push(this.ao.mat, this.ao.blur);
+    }
+    preparePasses(this.renderer, materials);
+  }
 
   /** Compile scene programs against the HDR target (linear output), the way they are actually rendered. */
   async precompile(scene, camera) {
@@ -560,10 +577,20 @@ export class Pipeline {
       const prev = r.getRenderTarget();
       const bind = prev === null;
       const mask = camera?.layers?.mask;
+      const skipped = [];
+      // Three.compile traverses invisible meshes too. Replaced procedural bodies
+      // can never reappear; future distance LODs still need their shaders warmed.
+      scene.traverse(o => {
+        if (o.userData?.skipPrecompile && o.material) { skipped.push([o, o.material]); o.material = null; }
+      });
       if (bind) r.setRenderTarget(self.rtScene);
       if (camera?.layers) camera.layers.enableAll();
       try { return fn.call(r, scene, camera, target); }
-      finally { if (bind) r.setRenderTarget(prev); if (camera?.layers && mask !== undefined) camera.layers.mask = mask; }
+      finally {
+        for (const [o, material] of skipped) o.material = material;
+        if (bind) r.setRenderTarget(prev);
+        if (camera?.layers && mask !== undefined) camera.layers.mask = mask;
+      }
     };
     r.compile = wrap(r.compile);
     r.compileAsync = wrap(r.compileAsync);

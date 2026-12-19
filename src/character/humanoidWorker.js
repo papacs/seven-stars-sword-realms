@@ -4,9 +4,9 @@ import { buildCharacterData } from './humanoidBuild.js';
 import { packedTransferables } from './humanoidAssembly.js';
 
 self.onmessage = (e) => {
-  const { id, kind, seed, lod = 0 } = e.data;
+  const { id, kind, seed, lod = 0, equipmentOnly } = e.data;
   try {
-    const data = buildCharacterData(kind, seed, lod);
+    const data = buildCharacterData(kind, seed, lod, equipmentOnly);
     self.postMessage({ id, data }, [...packedTransferables(data.packed), data.bindInverses.buffer]);
   } catch (err) {
     self.postMessage({ id, error: String(err?.stack || err) });

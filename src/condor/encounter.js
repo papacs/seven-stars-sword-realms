@@ -1,6 +1,7 @@
 import { bus } from '../core/bus.js';
 import { LEVEL } from '../levels/index.js';
 import { BattleRecord, RunRecord, SCORE_RULES } from './battle-record.js';
+import { storyHint } from './story.js';
 
 const TRIALS = [
   { label: '精准招架一次', hint: '敌刃将落时按 K，识破来势', event: 'parry' },
@@ -34,6 +35,7 @@ export function createEncounterExperience(app, game, root) {
   const records = new RunRecord(saved);
   const panel = document.createElement('section'); panel.className = 'cencounter'; panel.hidden = true;
   panel.innerHTML = '<small>本场试招 · 额外剑意 +2 / 真气 +30</small><b></b><p></p><span></span>';
+  const rewardText = panel.querySelector('small'), trialTitle = panel.querySelector('b'), hintText = panel.querySelector('p'), remainingText = panel.querySelector('span');
   const result = document.createElement('section'); result.className = 'cresult'; result.hidden = true;
   result.setAttribute('role', 'status');
   root.append(panel, result);
@@ -78,10 +80,14 @@ export function createEncounterExperience(app, game, root) {
     result.hidden = !visible || summaryTime <= 0;
     if (visible) summaryTime = Math.max(0, summaryTime - raw);
     refresh += raw; if (!current || refresh < .2) return; refresh = 0;
-    panel.querySelector('small').textContent = rewardedWave === current.index && !rewardedThisAttempt ? '本场试招 · 奖励已领，可继续练习' : '本场试招 · 额外剑意 +2 / 真气 +30';
-    panel.querySelector('b').textContent = current.complete ? (rewardedThisAttempt ? '试招有成 · 已获奖励' : '试招有成 · 奖励已领') : current.trial.label;
-    panel.querySelector('p').textContent = current.complete ? (rewardedThisAttempt ? '剑意 +2 · 真气 +30' : '本次练习已达成，重来不重复领取') : current.trial.hint;
+    const reward = rewardedWave === current.index && !rewardedThisAttempt ? '本场试招 · 奖励已领，可继续练习' : '本场试招 · 额外剑意 +2 / 真气 +30';
+    const title = current.complete ? (rewardedThisAttempt ? '试招有成 · 已获奖励' : '试招有成 · 奖励已领') : current.trial.label;
+    const hint = current.complete ? (rewardedThisAttempt ? '剑意 +2 · 真气 +30' : '本次练习已达成，重来不重复领取') : storyHint(current.trial.hint, game.input?.touch?.enabled);
     const remaining = game.enemies.filter(e => e.active && e.alive).length + game.director.pending.length;
-    panel.querySelector('span').textContent = `${current.title} · 余敌 ${remaining}`;
+    const status = `${current.title} · 余敌 ${remaining}`;
+    if (rewardText.textContent !== reward) rewardText.textContent = reward;
+    if (trialTitle.textContent !== title) trialTitle.textContent = title;
+    if (hintText.textContent !== hint) hintText.textContent = hint;
+    if (remainingText.textContent !== status) remainingText.textContent = status;
   } });
 }

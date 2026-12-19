@@ -63,8 +63,9 @@ export function createProgressionUI(game, root, { onSelect, onClose, onOpen }) {
     heading.textContent = choosing ? '落锋成铭' : '本局剑铭';
     $('.cprogression-intro p').textContent = choosing ? '一战一悟，三铭择一。让下一剑，走出自己的路。' : '每枚剑铭皆由实战而来，叠成这一局的行剑之道。';
     $('.cprogression-intro span').textContent = pendingCount > 0 ? `待悟 ${pendingCount} 次` : '局内成长 · 每铭至多二阶';
-    $('footer span').textContent = choosing ? '按 1 / 2 / 3，或点击卡片领悟' : '已悟效果可随时在剑谱和设置中查看';
-    $('.cprogression-close').textContent = choosing ? '暂不选择 · Esc / G' : '返回江湖 · Esc / G';
+    const touch = game.input.touch.enabled;
+    $('footer span').textContent = choosing ? (touch ? '点选剑铭领悟，也可稍后再选' : '按 1 / 2 / 3，或点击卡片领悟') : '已悟效果可随时在剑谱和设置中查看';
+    $('.cprogression-close').textContent = (choosing ? '暂不选择' : '返回江湖') + (touch ? '' : ' · Esc / G');
     collection.hidden = choosing;
   }
   function choose(id) { if (open && cards.some(card => card.id === id)) onSelect?.(id); }

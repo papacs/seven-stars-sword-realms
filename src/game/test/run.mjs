@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { closestSegSeg, pointSegDist2, sweepBladeVsCapsules, wrapAngle, toLocal, toWorld, yawOf, makeRng } from '../util.js';
 import { gameMeta, validateMoves, FALLBACK } from '../moves.js';
+import { Animator } from '../../character/animator.js';
 import { CLIP_NAMES } from '../../character/clips/index.js';
 import { Player, PLAYER } from '../player.js';
 import { Enemy } from '../enemy.js';
@@ -131,6 +132,16 @@ class FakeAnimator {
   setArmed(v) { this.armed = v; }
   update() { return { rootMotion: V(), rootYaw: 0, events: [] }; }
 }
+// Run the real clip's root path without constructing a full rig or loading the character skin.
+function useAuthoredMotion(P) {
+  P.anim.sampleRoot = Animator.prototype.sampleRoot;
+  P.anim.update = () => {
+    const a = V(), b = V();
+    P.anim.sampleRoot(P.clip, P.clipPrevT, a);
+    P.anim.sampleRoot(P.clip, P.clipT, b);
+    return { rootMotion: b.sub(a), rootYaw: 0, events: [] };
+  };
+}
 function fakeCharacter() {
   const group = new THREE.Group();
   const hand = new THREE.Object3D(); hand.position.set(-0.25, 1.2, 0.35); group.add(hand);
@@ -204,16 +215,16 @@ test('a perfect dodge awards intent consistently for arrows and melee, once per 
   const g = makeGame(), P = g.player, e = addEnemy(g, 'archer');
   const awards = [], off = bus.on('player:evade', p => { if (p.perfect) awards.push(p); });
   try {
-    P.startDodge(); P.clipT = .1; P.iframes = true;
+    P.startDodge(); P.clipT = .1;
     const arrow = { pos: V(0, 1, 0), vel: V(0, 0, -10), owner: e };
     g.combat._arrowHits(arrow, P);
     assert(awards.length === 1, 'a precisely dodged arrow must award intent');
     g.combat.enemyHits(e, P, V(0, 1, 0), 'torso', { damage: 10 });
     assert(awards.length === 1, 'one dodge cannot farm multiple rewards');
-    P.startDodge(); P.clipT = .1; P.iframes = true;
+    P.startDodge(); P.clipT = .1;
     g.combat.enemyHits(e, P, V(0, 1, 0), 'torso', { damage: 10 });
     assert(awards.length === 2, 'the next dodge can earn its own reward');
-    P.state = 'execute'; P.clipT = .1; P.perfectEvade = false;
+    P.state = 'execute'; P.invulnerable = true; P.clipT = .1; P.perfectEvade = false;
     g.combat.enemyHits(e, P, V(0, 1, 0), 'torso', { damage: 10 });
     assert(awards.length === 2, 'cinematic invulnerability is not a timed dodge');
   } finally { off(); }
@@ -294,6 +305,112 @@ test('a buffered dodge takes priority over a combo and cancels pending charge', 
   step(g, inp, 10);
   assert(P.state === 'loco', 'dodge must not replay the cancelled light input');
 });
+test('a dodge buffered before the chain opens survives the gap until the legal cancel frame', () => {
+  for (const clip of ['attack1', 'attack2', 'attack3', 'thrust', 'airFlurry']) {
+    const g = makeGame(), inp = makeInput(), P = g.player;
+    P.startAttack(clip);
+    const { combo, cancel } = P.clipMeta;
+    P.clipT = combo[0] - .16;
+    inp.press('light'); inp.press('dodge'); step(g, inp);
+    inp.release('light'); inp.release('dodge');
+    runUntil(g, inp, () => P.clip !== clip || P.clipT >= cancel, 20);
+    assert(P.clip === clip && P.clipT >= cancel, `${clip} chained or cancelled before recovery (${P.clip})`);
+    step(g, inp);
+    assert(P.state === 'dodge' && !P.want('light'), `${clip} lost its buffered dodge`);
+  }
+});
+test('dodge and parry recovery keep defensive input ahead of queued attacks', () => {
+  for (const recovery of ['dodge', 'parry']) {
+    const g = makeGame(), inp = makeInput(), P = g.player;
+    if (recovery === 'dodge') { P.startDodge(); P.clipT = P.clipMeta.cancel; }
+    else { P.onParry(); P.clipT = .12; }
+    inp.press('light'); inp.press('heavy'); inp.press('dodge'); step(g, inp);
+    assert(P.state === 'dodge', `${recovery}: an attack swallowed the defensive press (${P.state})`);
+    assert(!P.want('light') && !P.want('heavy'), `${recovery}: cancelled attacks must not replay`);
+  }
+});
+test('a dodge takes priority over every action queued behind drawing the sword', () => {
+  for (const action of ['light', 'heavy', 'charge', 'special', 'block']) {
+    const g = makeGame(), inp = makeInput(), P = g.player;
+    P.setDrawn(false); P.focus = PLAYER.focusMax; P.startDraw(action);
+    P.clipT = P.clipMeta.duration * .62;
+    inp.press('dodge'); step(g, inp);
+    assert(P.state === 'dodge', `${action}: drawing started ${P.state} instead of the current dodge`);
+    assert(P.drawn && P.after === null, `${action}: draw cancellation must arm the sword and discard the queued action`);
+    assert(P.focus === PLAYER.focusMax && !P.strike, `${action}: the cancelled action must not spend focus or create a strike`);
+  }
+});
+test('releasing guard and dodging responds in the same frame, including the end of block recoil', () => {
+  for (const recoil of [false, true]) {
+    const g = makeGame(), inp = makeInput(), P = g.player;
+    P.startBlock();
+    if (recoil) { P.onBlocked(); P.clipT = P.clipMeta.duration; }
+    inp.press('dodge'); step(g, inp);
+    assert(P.state === 'dodge' && !P.blocking, `recoil=${recoil}: guard release swallowed a frame (${P.state})`);
+    assert(!P.want('dodge'), 'the immediate dodge must consume its press');
+  }
+});
+test('a held heavy after dodge enters charge while a tap still strikes immediately', () => {
+  for (const held of [false, true]) {
+    const g = makeGame(), inp = makeInput(), P = g.player;
+    P.startDodge(); P.clipT = P.clipMeta.cancel - .05;
+    inp.press('heavy'); step(g, inp);
+    if (!held) inp.release('heavy');
+    runUntil(g, inp, () => P.state !== 'dodge', 12);
+    assert(held ? P.state === 'charge' : P.clip === 'heavy', `held=${held} state=${P.state} clip=${P.clip}`);
+  }
+});
+for (const [action, held, after, state, clip] of [
+  ['light', false, 'light', 'attack', 'attack1'],
+  ['heavy', false, 'heavy', 'attack', 'heavy'],
+  ['heavy', true, 'charge', 'charge', 'heavyCharge'],
+  ['block', true, 'block', 'block', 'block'],
+  ['special', false, 'special', 'special', 'special'],
+]) test(`a sheathed dodge draws before ${action}${held ? ' hold' : ' tap'}`, () => {
+  const g = makeGame(), inp = makeInput(), P = g.player;
+  P.setDrawn(false); P.focus = PLAYER.focusMax; P.startDodge(); P.clipT = P.clipMeta.cancel;
+  inp.press(action); if (!held) inp.release(action);
+  step(g, inp);
+  assert(P.state === 'draw' && !P.drawn && P.after === after, `${action}: a sheathed follow-up must draw first (${P.state})`);
+  assert(!P.strike && !P.blocking && P.focus === PLAYER.focusMax, 'drawing cannot commit an invisible strike, guard or focus spend');
+  runUntil(g, inp, () => P.state !== 'draw', 120);
+  assert(P.drawn && P.state === state && P.clip === clip, `${action}: wrong drawn follow-up ${P.state}/${P.clip}`);
+  assert(P.focus === (action === 'special' ? 0 : PLAYER.focusMax), 'focus is spent only when the drawn sword art starts');
+});
+test('a fresh dodge wins over sheathed follow-ups and cancels an uncommitted drawn request', () => {
+  for (const action of ['light', 'heavy', 'block', 'special']) {
+    const g = makeGame(), inp = makeInput(), P = g.player;
+    P.setDrawn(false); P.focus = PLAYER.focusMax; P.startDodge(); P.clipT = P.clipMeta.cancel;
+    inp.press(action); inp.press('dodge'); step(g, inp);
+    assert(P.state === 'dodge' && !P.drawn && P.after === null && !P.strike, `${action}: Space must take priority while sheathed`);
+    inp.release(action); inp.release('dodge');
+    P.clipT = P.clipMeta.cancel; inp.press(action); step(g, inp); inp.release(action);
+    assert(P.state === 'draw', `${action}: request must now wait for the draw`);
+    P.clipT = P.clipMeta.duration * .62;
+    inp.press('dodge'); step(g, inp);
+    assert(P.state === 'dodge' && P.after === null && !P.strike && !P.blocking, `${action}: draw interruption must discard the follow-up`);
+    assert(P.focus === PLAYER.focusMax, 'cancelling a pending sword art must preserve focus');
+  }
+});
+test('a buffered full-focus sword art starts at dodge recovery without waiting for idle', () => {
+  for (const focus of [PLAYER.focusMax, PLAYER.focusMax - 1]) {
+    const g = makeGame(), inp = makeInput(), P = g.player;
+    P.focus = focus; P.startDodge(); P.clipT = P.clipMeta.cancel;
+    inp.press('special'); step(g, inp);
+    assert(P.state === (focus === PLAYER.focusMax ? 'special' : 'dodge'), `focus=${focus} state=${P.state}`);
+    assert(P.focus === (focus === PLAYER.focusMax ? 0 : focus), 'only a valid sword art spends focus');
+  }
+});
+test('a heavy press during finisher recovery starts as soon as its cancel window opens', () => {
+  for (const held of [false, true]) {
+    const g = makeGame(), inp = makeInput(), P = g.player;
+    P.startAttack('attack4'); P.clipT = P.clipMeta.cancel - .05;
+    inp.press('heavy'); step(g, inp);
+    if (!held) inp.release('heavy');
+    runUntil(g, inp, () => P.clip !== 'attack4', 20);
+    assert(held ? P.state === 'charge' : P.clip === 'heavy', `held=${held} state=${P.state} clip=${P.clip}`);
+  }
+});
 test('combo runs attack1 → 2 → 3 → 4 and returns to locomotion', () => {
   const g = makeGame(), inp = makeInput(), P = g.player;
   const seen = [];
@@ -317,6 +434,182 @@ test('holding light charges, releasing fires a heavy', () => {
   inp.release('light'); step(g, inp, 2);
   assert(P.state === 'attack' && P.clip === 'heavy' && P.strike.charge > 0.3, `state=${P.state} clip=${P.clip}`);
 });
+
+test('freezing on a hit window cannot resolve contacts, clip grass or move projectiles', () => {
+  const game = makeGame(), combat = game.combat;
+  let steps = 0;
+  combat._strike = combat._updateQi = combat._updateArrows = () => { steps++; };
+  combat.update(0, .016);
+  assert(steps === 0);
+  combat.update(.016, .016);
+  assert(steps === 3);
+});
+
+test('easy combat approaches, chains two connected cuts, spends full focus and starts a fresh chain', () => {
+  const g = makeGame(), P = g.player, inp = makeInput(), clips = [];
+  g.easyCombat = true;
+  const e = addEnemy(g, 'bandit_heavy', -7, -6);
+  e.holdUntil = 99;
+  P.focus = PLAYER.focusMax;
+  let prepared = 0, fired = 0;
+  g.swordArts = { prepare() { prepared++; }, fireQi() { fired++; } };
+  const off = bus.on('player:attack', ({ clip }) => clips.push(clip));
+  try {
+    inp.press('light'); step(g, inp);
+    assert(P.state === 'loco' && P.autoChain && P.moveMag > 0, 'approach on press without swinging in empty space');
+    runUntil(g, inp, () => P.state === 'special', 240);
+    assert(P.autoChain && P.distTo(e) <= PLAYER.assistReach, 'the held button must close on the enemy');
+    assert(clips.join() === 'attack1,attack2,special', `only swing in range: ${clips}`);
+    assert(e.maxHp - e.hp === gameMeta('attack1').damage + gameMeta('attack2').damage, 'assistance must not add damage');
+    assert(prepared === 1 && P.focus === 0, 'the equipped art must use the regular cast and focus spend');
+    runUntil(g, inp, () => P.clip === 'attack1', 100);
+    assert(fired === 1 && clips.at(-1) === 'attack1', 'a sustained hold should resume after the art');
+  } finally { off(); }
+});
+
+test('easy openers preserve quick taps and manual attacks, but never replay an interrupted approach', () => {
+  for (const action of ['tap', 'guard', 'dodge', 'move', 'counter', 'close', 'classic']) {
+    const g = makeGame(), P = g.player, inp = makeInput();
+    g.easyCombat = action !== 'classic';
+    const e = addEnemy(g, 'bandit', 0, action === 'close' ? 2 : 10); e.holdUntil = 99;
+    if (action === 'move') inp.move.set(0, 1);
+    if (action === 'counter') P.openCounter('evade', e);
+    inp.press('light'); step(g, inp);
+    if (['move', 'counter', 'close', 'classic'].includes(action)) {
+      assert(P.clip === 'attack1', `${action} opening cut should be immediate`);
+      continue;
+    }
+    assert(P.autoChain && P.state === 'loco', `expected an approaching opener for ${action}`);
+    inp.release('light');
+    if (action !== 'tap') inp.press(action === 'guard' ? 'block' : 'dodge');
+    step(g, inp);
+    assert(P.state === ({ tap:'attack', guard:'block', dodge:'dodge' })[action], `${action}: got ${P.state}`);
+    step(g, inp, 45);
+    assert(P.swingId === (action === 'tap' ? 1 : 0), `${action}: unexpected follow-up`);
+  }
+});
+
+test('two real cuts in a string still cast after a missed swing and knockback, but never on an empty arena', () => {
+  for (const distance of [3.7, 6, null]) {
+    const g = makeGame(), P = g.player, inp = makeInput();
+    g.easyCombat = true; P.focus = PLAYER.focusMax;
+    const e = addEnemy(g, 'bandit_heavy', 0, 1.7); e.holdUntil = 99;
+    inp.press('light'); step(g, inp);
+    P.strike.landed = true;
+    P.startAttack('attack2');
+    P.startAttack('attack3');
+    P.strike.landed = true;
+    P.clipT = P.clipMeta.cancel;
+    P.autoTarget = e;
+    if (distance === null) e.alive = false;
+    else e.pos.set(0, 0, -distance);
+    step(g, inp);
+    if (distance === 3.7) assert(P.state === 'special' && P.focus === 0 && P.attackTarget === e);
+    else assert(P.state !== 'special' && P.focus === PLAYER.focusMax);
+  }
+});
+
+test('easy combat waits for visible enemies, respects a lock, then stops without charging when they leave', () => {
+  const g = makeGame(), P = g.player, inp = makeInput();
+  g.easyCombat = true;
+  const far = addEnemy(g, 'bandit', 0, 18); far.holdUntil = 99;
+  inp.press('light'); step(g, inp, 48);
+  assert(!P.autoChain && P.state === 'loco' && P.pos.z < 1, 'must not pursue a distant enemy');
+  far.pos.z = 11;
+  const near = addEnemy(g, 'bandit', -7, 0); near.holdUntil = 99;
+  const hidden = addEnemy(g, 'bandit', 0, 2); hidden.hidden = true; hidden.holdUntil = 99;
+  step(g, inp);
+  assert(P.autoTarget === near && P.moveDir.x < -.9, 'nearest visible enemy should guide movement');
+  P.lockOn(far); step(g, inp);
+  assert(P.autoTarget === far && P.moveDir.z > .9, 'the explicit lock takes precedence');
+  inp.move.set(0, -1); step(g, inp);
+  assert(P.moveDir.z < -.9, 'manual steering should win');
+  inp.move.set(0, 0); near.despawn(); far.despawn(); step(g, inp, 60);
+  assert(!P.autoChain && !P.want('heavy') && P.state === 'loco', 'a cleared arena cannot create a charge');
+});
+
+test('holding through a kill waits for the next opponent to come within pursuit range', () => {
+  const g = makeGame(), P = g.player, inp = makeInput();
+  g.easyCombat = true;
+  const near = addEnemy(g, 'bandit', 0, 8), far = addEnemy(g, 'bandit', 0, -22);
+  near.holdUntil = far.holdUntil = 99;
+  inp.press('light'); step(g, inp, 35);
+  assert(P.autoTarget === near && P.autoChain);
+  near.despawn(); step(g, inp, 60);
+  assert(!P.autoChain && !P.moveMag && P.state === 'loco', 'wait instead of chasing out of range');
+  far.pos.z = -8; step(g, inp);
+  assert(P.autoChain && P.autoTarget === far && P.moveDir.z < -.9, 'a held attack should resume without a second press');
+  far.despawn(); step(g, inp, 60);
+  assert(!P.autoChain && P.state === 'loco' && !P.want('heavy'));
+});
+
+test('easy combat honours release, evasion, guard, manual heavy and suspension during pursuit', () => {
+  for (const action of ['release', 'dodge', 'block', 'heavy', 'suspend']) {
+    const g = makeGame(), P = g.player, inp = makeInput();
+    g.easyCombat = true;
+    const e = addEnemy(g, 'bandit', 0, 12); e.holdUntil = 99;
+    inp.press('light'); step(g, inp, 55);
+    assert(P.state === 'loco' && P.autoChain && P.vel.z > 3, 'expected active pursuit');
+    if (action === 'release') inp.release('light');
+    else if (action === 'suspend') P.clearQueuedInput();
+    else inp.press(action);
+    const z = P.pos.z;
+    step(g, inp);
+    assert(!P.autoChain && P.moveMag === 0, `${action} should immediately stop automatic movement`);
+    if (action === 'dodge') assert(P.state === 'dodge' && P.clip === 'dodgeB', 'no ghost forward dodge');
+    if (action === 'block') assert(P.blocking, 'manual guard lost');
+    if (action === 'heavy') {
+      assert(P.state === 'charge', 'manual heavy should charge');
+      inp.release('heavy'); step(g, inp);
+      assert(P.clip === 'heavy', 'release C even while light stays down');
+    }
+    step(g, inp, 90);
+    assert(!P.autoChain && !P.want('heavy') && P.state !== 'charge', `${action} must not re-arm the old hold`);
+    if (action !== 'heavy') assert(P.pos.z - z < .4, `${action} continued to chase`);
+  }
+});
+
+test('easy combat cannot spend focus on guards or after releasing before recovery', () => {
+  for (const block of [false, true]) {
+    const g = makeGame(), P = g.player, inp = makeInput();
+    const e = addEnemy(g, 'bandit_heavy', 0, 1.7); e.holdUntil = 99;
+    g.easyCombat = true; P.focus = PLAYER.focusMax;
+    if (block) e.startBlock(4);
+    inp.press('light');
+    runUntil(g, inp, () => P.clip === 'attack2' && P.strike.contacts, 70);
+    assert(P.autoChain && P.clip === 'attack2' && P.strike.contacts, 'expected a second contact');
+    if (!block) inp.release('light');
+    step(g, inp, 14);
+    assert(P.focus === PLAYER.focusMax, 'focus was spent without two hits and a continuing hold');
+    assert(block ? e.hp === e.maxHp && P.clip === 'attack3' : !P.autoChain && P.clip === 'attack2');
+  }
+});
+
+test('easy combat preserves empty-field charges and the classic setting preserves combat charges', () => {
+  for (const easy of [false, true]) {
+    const g = makeGame(), P = g.player, inp = makeInput();
+    g.easyCombat = easy;
+    if (!easy) addEnemy(g, 'bandit', 0, 8).holdUntil = 99;
+    inp.press('light'); step(g, inp, 40);
+    assert(!P.autoChain && P.state === 'charge', `easy=${easy}: charge lost`);
+    inp.release('light'); step(g, inp);
+    assert(P.clip === 'heavy', 'release should still strike');
+  }
+});
+
+test('sliding from a held touch attack to dodge cancels a pending automatic sword art', () => {
+  const g = makeGame(), P = g.player, inp = new Input(null);
+  g.easyCombat = true; P.focus = PLAYER.focusMax;
+  addEnemy(g, 'bandit_heavy', 0, 1.7).holdUntil = 99;
+  const tick = () => { inp.update(DT); step(g, inp); };
+  inp.touch.hold('light', true);
+  for (let i = 0; i < 70 && !(P.clip === 'attack2' && P.strike.landed); i++) tick();
+  assert(P.autoChain && P.strike?.previousHit && P.strike.landed, 'touch should chain the same two real hits');
+  inp.touch.hold('light', false);
+  inp.touch.hold('dodge', true); inp.touch.hold('dodge', false);
+  for (let i = 0; i < 15; i++) tick();
+  assert(P.state === 'dodge' && !P.autoChain && P.focus === PLAYER.focusMax, 'dodge must beat a full-focus cast');
+});
 test('dodge grants i-frames inside the window only', () => {
   const g = makeGame(), inp = makeInput(), P = g.player;
   inp.move.set(1, 0);
@@ -330,6 +623,59 @@ test('dodge grants i-frames inside the window only', () => {
     if (P.clipT > iw[1] + 0.02) sawAfter ||= P.iframes;
   }
   assert(sawI && !sawAfter, `in=${sawI} after=${sawAfter}`);
+});
+
+test('dodge protection matches the impact frame, even at low refresh rates', () => {
+  for (const fps of [30, 60, 120]) for (const arrow of [false, true]) {
+    const g = makeGame(), P = g.player, e = addEnemy(g), inp = makeInput();
+    const hit = () => arrow
+      ? g.combat._arrowHits({ pos: V(0, 1, 0), vel: V(0, 0, -10), owner: e }, P)
+      : g.combat.enemyHits(e, P, V(0, 1, 0), 'torso', { damage: 10 });
+    P.startDodge();
+    const [start, end] = P.clipMeta.iframes;
+    for (const edge of [start, end]) {
+      P.clipT = edge - .5 / fps;
+      P.think(1 / fps, inp); P.integrate(1 / fps);
+      const impact = P.clipT;
+      hit();
+      assert((P.hp === P.maxHp) === (edge === start), `${fps} fps, arrow=${arrow}: incorrect protection at ${impact}`);
+    }
+  }
+});
+
+test('authored combat dodges follow the requested direction without turning away from the lock', () => {
+  for (const [x, y] of [[1, 1], [-1, -1], [-1, .25], [.6, -1], [0, 0]]) {
+    const g = makeGame(), P = g.player, inp = makeInput();
+    useAuthoredMotion(P);
+    g.camera.heading = .37;
+    P.lockOn(addEnemy(g, 'bandit', 0, 9));
+    inp.move.set(x, y); inp.press('dodge'); step(g, inp);
+    const facing = P.yaw;
+    const wanted = P.moveMag ? P.moveDir.clone() : P.forward().negate();
+    const distance = PLAYER.dodgeDist[P.clip];
+    assert(P.lunge.authored, 'expected authored displacement');
+    inp.release('dodge'); inp.move.set(-x, -y); step(g, inp, 8);
+    inp.move.set(0, 0); step(g, inp, 18);
+    assert(near(P.yaw, facing), 'sidestepping should preserve the lock facing');
+    assert(near(P.pos.length(), distance, .12), `unexpected dodge distance ${P.pos.length()}`);
+    assert(P.pos.clone().normalize().dot(wanted) > .999, `input ${x},${y} drifted to ${P.pos.toArray()}`);
+  }
+});
+
+test('a post-dodge return thrust reaches the attacker behind the hero', () => {
+  for (const authored of [false, true]) {
+    const g = makeGame(), P = g.player, inp = makeInput();
+    if (authored) useAuthoredMotion(P);
+    const e = addEnemy(g, 'bandit', 0, -3.4);
+    e.holdUntil = 99;
+    P.startDodge(); P.clipT = P.clipMeta.cancel;
+    P.openCounter('evade', e);
+    inp.press('light'); step(g, inp); inp.release('light');
+    assert(P.clip === 'thrust' && P.attackTarget === e, 'the thrust must acquire the attacker');
+    runUntil(g, inp, () => e.hp < e.maxHp, 22);
+    assert(near(e.maxHp - e.hp, gameMeta('thrust').damage * 1.35), `authored=${authored}: missed the return strike`);
+    assert(!P.counterRemaining && P.pos.z < -1 && Math.abs(P.pos.x) < .15, 'return strike should lunge toward its target');
+  }
 });
 
 test('releasing a charged sword and dodging in the same frame prioritizes the dodge', () => {

@@ -236,6 +236,7 @@ export class Game {
   }
 
   clearInput() {
+    this.chapter?.approach?.cancel();
     this.input.clear();
     this.player.clearQueuedInput();
   }
@@ -299,6 +300,7 @@ export class Game {
     let near = false;
     for (const e of this.enemies) if (e.alive && e.active && e.distTo(P) < 14) { near = true; break; }
     P.inCombat = near;
+    this.chapter?.approach?.update(dt);
     if (near && !P.drawn && P.state === 'loco' && this.state === 'playing') P.startDraw(null);
     P.think(dt, input);
 
@@ -349,7 +351,9 @@ export class Game {
     this.combat.updateTime(rawDt);
     const P = this.player;
     const c = this._camCtx ??= { player: P, enemies: this.enemies, lock: null, input: null, sprinting: false, idleCine: false };
-    c.lock = P.lock?.alive ? P.lock : null;
+    // Keep assisted strikes in view without acquiring a permanent lock. Looking around wins.
+    const tracking = P.autoChain && P.autoTarget.alive && !P.autoTarget.hidden && this.input.lookIdle > .45;
+    c.lock = P.lock?.alive ? P.lock : tracking ? P.autoTarget : null;
     c.input = this.paused || this.chapter?.modal ? null : this.input;
     c.sprinting = P.sprinting;
     // sun-seeking drift when idle and alone, and in the quiet after a wave is cleared (once the kill shot ends)

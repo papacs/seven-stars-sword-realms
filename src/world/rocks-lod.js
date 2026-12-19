@@ -31,10 +31,32 @@ export function prepGeometry(src) {
   return out;
 }
 
-function clusterPass(P, N, UV, I, cell, uvq) {
-  const nv = P.length / 3;
+function cellOrigin(P) {
   let x0 = Infinity, y0 = Infinity, z0 = Infinity;
-  for (let i = 0; i < nv; i++) { x0 = Math.min(x0, P[i * 3]); y0 = Math.min(y0, P[i * 3 + 1]); z0 = Math.min(z0, P[i * 3 + 2]); }
+  for (let i = 0; i < P.length; i += 3) { x0 = Math.min(x0, P[i]); y0 = Math.min(y0, P[i + 1]); z0 = Math.min(z0, P[i + 2]); }
+  return [x0, y0, z0];
+}
+
+// Bisection needs only triangle counts, not averaged normals, UV buckets or output arrays.
+function triangleCount(P, I, cell, origin, keys) {
+  const [x0, y0, z0] = origin, inv = 1 / cell;
+  for (let i = 0; i < keys.length; i++) {
+    const ix = Math.floor((P[i * 3] - x0) * inv), iy = Math.floor((P[i * 3 + 1] - y0) * inv), iz = Math.floor((P[i * 3 + 2] - z0) * inv);
+    keys[i] = ix + iy * 4096 + iz * 16777216;
+  }
+  let n = 0;
+  for (let t = 0; t < I.length; t += 3) {
+    const a = keys[I[t]], b = keys[I[t + 1]], c = keys[I[t + 2]];
+    if (a === b || b === c || a === c) continue;
+    // Match Map's SameValueZero key equality, including NaN and signed zero.
+    if ((a !== a && b !== b) || (b !== b && c !== c) || (a !== a && c !== c)) continue;
+    n++;
+  }
+  return n;
+}
+
+function clusterPass(P, N, UV, I, cell, uvq, origin) {
+  const nv = P.length / 3, [x0, y0, z0] = origin;
   const inv = 1 / cell;
   const cellOf = new Int32Array(nv), vOut = new Int32Array(nv);
   const cellMap = new Map(), keyMap = new Map();
@@ -75,16 +97,16 @@ export function simplify(src, targetTris) {
   const size = new THREE.Vector3(); g.boundingBox.getSize(size);
   const diag = size.length();
   // bisection on the cell size (log space): more cells → more triangles
-  let lo = diag / 3000, hi = diag / 3, best = null;
+  const origin = cellOrigin(P), keys = new Float64Array(P.length / 3);
+  let lo = diag / 3000, hi = diag / 3, bestCell = 0, bestError = Infinity;
   for (let it = 0; it < 14; it++) {
     const cell = Math.sqrt(lo * hi);
-    const r = clusterPass(P, N, UV, I, cell, 24);
-    const n = r.tris.length / 3;
-    if (!best || Math.abs(n - targetTris) < Math.abs(best.tris.length / 3 - targetTris)) best = r;
+    const n = triangleCount(P, I, cell, origin, keys);
+    if (!bestCell || Math.abs(n - targetTris) < bestError) { bestCell = cell; bestError = Math.abs(n - targetTris); }
     if (Math.abs(n - targetTris) < targetTris * 0.06) break;
     if (n > targetTris) lo = cell; else hi = cell;
   }
-  const { tris, cP, cN, cC, oUV, oC, oCell } = best;
+  const { tris, cP, cN, cC, oUV, oC, oCell } = clusterPass(P, N, UV, I, bestCell, 24, origin);
   // compact: keep only referenced output vertices
   const remap = new Int32Array(oC.length).fill(-1);
   let nOut = 0;

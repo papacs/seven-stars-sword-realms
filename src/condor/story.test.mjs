@@ -1,6 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CondorQuest } from './story.js';
+import { CondorQuest, OBJECTIVES, storyHint } from './story.js';
+
+test('mobile quest and relic hints name touch controls while keyboard hints stay intact', () => {
+  const mobileHints = Object.values(OBJECTIVES).map(([, hint]) => {
+    assert.equal(storyHint(hint, false), hint);
+    return storyHint(hint, true);
+  }).join(' ');
+  assert.doesNotMatch(mobileHints, /按 X|Q 锁定|K 招架|Space 闪避|按 E/);
+  for (const glyph of ['锁', '格', '闪', '气']) assert.ok(mobileHints.includes(`「${glyph}」`));
+  assert.equal(storyHint('靠近按 X 察看。', true), '靠近点提示察看。');
+  assert.equal(storyHint('按 Esc 前往其他演武地图。', true), '点右上角暂停前往其他演武地图。');
+});
 
 for (const route of ['aid', 'pursue']) test(`${route}: chapter reaches its ending in order`, () => {
   const q = new CondorQuest();

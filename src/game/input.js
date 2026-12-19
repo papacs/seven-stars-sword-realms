@@ -15,10 +15,10 @@
 //   input.touch.enabled / .hold(a, on) / .setMove(x, y) / .look(dx, dy) / .n / .clear()   — written by ui/touch.js;
 //      human input like keys and pad. While enabled there is no pointer lock (touch has no cursor to capture).
 //
-// Defaults (CONTRACTS): WASD move · mouse look · LMB light (hold = heavy charge) · RMB block (press just before
+// Defaults (CONTRACTS): WASD move · mouse look · LMB light (hold = assist / charge) · RMB block (press just before
 // impact = parry) · Space dodge · Shift sprint · Q/Tab/MMB lock-on · E sword-qi · F draw/sheathe · Esc/P pause.
 // Extras: C heavy, Enter start, R restart.
-// Touch (ui/touch.js): left thumb-stick (past the rim = sprint) · right-side drag look · 斩 light (hold = heavy) ·
+// Touch (ui/touch.js): left thumb-stick (past the rim = sprint) · right-side drag look · 斩 light (hold = assist / charge) ·
 // 格 block (tap at impact = parry) · 闪 dodge · 气 sword-qi · 锁 lock-on · 剑 draw/sheathe · ‖ pause.
 import * as THREE from 'three';
 

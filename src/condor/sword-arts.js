@@ -5,11 +5,18 @@ import { LAYERS } from '../core/globals.js';
 import { SwordIntent, SWORD_PATHS } from './sword-intent.js';
 import { createActionFeedback } from './action-feedback.js';
 import { createSwordProgression } from './progression.js';
+import { createSwordLight } from '../fx/sword-light.js';
 
 // Timing builds intent; changing empowered paths completes a three-seal constellation.
 export function createSwordArts(app, game, root) {
   createActionFeedback(app, game, root);
   const intent = new SwordIntent(), P = game.player;
+  const light = createSwordLight(app.scene);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  bus.on('enemy:hit', hit => {
+    if (hit.pos && hit.dir && !reduced.matches && game.state === 'playing' && !game.chapter?.modal)
+      light.impact(hit, SWORD_PATHS.find(p => p.id === intent.path).color);
+  });
   const hud = document.createElement('section'); hud.className = 'csword'; hud.setAttribute('aria-label', '七星剑意');
   hud.innerHTML = `<div class="cscaption"><span>七星剑境</span><small>SEVEN STARS</small></div>
     <div class="cspaths">${SWORD_PATHS.map(p => `<button data-path="${p.id}" aria-pressed="false" aria-describedby="cs-path-${p.id}"><kbd aria-hidden="true">${p.key}</kbd><span><b>${p.name}</b><strong>${p.art}</strong><small id="cs-path-${p.id}">${p.description}</small></span><i aria-label="共鸣印记"></i></button>`).join('')}</div>
@@ -22,7 +29,11 @@ export function createSwordArts(app, game, root) {
   const notice = document.createElement('div'); notice.className = 'csnotice'; notice.setAttribute('role', 'status'); root.append(notice);
   let noticeAge = 10, activeCast = null;
   function announce(text) { notice.textContent = text; noticeAge = 0; }
+  let lastRender = '';
   function render() {
+    const key = `${intent.path}:${intent.stars}:${[...intent.seals]}:${Math.floor(P.focus)}`;
+    if (key === lastRender) return;
+    lastRender = key;
     const path = SWORD_PATHS.find(p => p.id === intent.path);
     hud.style.setProperty('--sword', path.color);
     hud.querySelectorAll('[data-path]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.path === intent.path)));
@@ -44,6 +55,7 @@ export function createSwordArts(app, game, root) {
     if (P.state === 'special') { announce('收势后再换剑路'); return; }
     if (intent.path === id || !intent.select(id)) return;
     render(); announce(`${SWORD_PATHS.find(p => p.id === id).name} · 剑路切换`);
+    bus.emit('sword:path', { path: id });
     bus.emit('ui:sfx', { kind: 'tick' });
   }
   hud.addEventListener('click', e => { const id = e.target.closest('[data-path]')?.dataset.path; if (id) select(id); });
@@ -63,8 +75,8 @@ export function createSwordArts(app, game, root) {
   bus.on('enemy:death', () => earn(1, '制敌'));
   let openingGift = false;
   bus.on('wave:start', p => { if (p.index === 1 && !openingGift) { openingGift = true; earn(3, '凝神入阵'); } });
-  bus.on('player:death', () => { intent.reset(); activeCast = null; render(); });
-  bus.on('game:state', p => { if (p.state === 'title') { intent.reset(); openingGift = false; activeCast = null; render(); } });
+  bus.on('player:death', () => { intent.reset(); activeCast = null; light.clear(); render(); });
+  bus.on('game:state', p => { if (p.state === 'title') { intent.reset(); intent.select('pierce'); openingGift = false; activeCast = null; noticeAge = 10; render(); } });
 
   // A terrain-conforming constellation and a narrow luminous ring, all in world space.
   const positions = [[-1.9, -.8], [-1.3, -.1], [-.65, -.45], [0, 0], [.8, .2], [1.35, .95], [.35, 1.5]];
@@ -76,33 +88,47 @@ export function createSwordArts(app, game, root) {
   const ring = new THREE.Mesh(new THREE.RingGeometry(2.1, 2.14, 96), ringMat); ring.rotation.x = -Math.PI / 2;
   ring.layers.set(LAYERS.TRANSPARENT); ring.frustumCulled = false;
   const starGeo = new THREE.SphereGeometry(.055, 10, 6), starMat = ringMat.clone();
-  const stars = positions.map(() => { const s = new THREE.Mesh(starGeo, starMat); s.layers.set(LAYERS.TRANSPARENT); app.scene.add(s); return s; });
-  app.scene.add(lines, ring);
-  let sigilAge = 9, sigilLife = 1.4, sigilRadius = 1;
+  const stars = new THREE.InstancedMesh(starGeo, starMat, positions.length);
+  stars.layers.set(LAYERS.TRANSPARENT); stars.frustumCulled = false;
+  const matrix = new THREE.Matrix4(), world = positions.map(() => new THREE.Vector3());
+  const sigilGroup = new THREE.Group();
+  sigilGroup.add(lines, ring, stars); sigilGroup.visible = false;
+  app.scene.add(sigilGroup);
+  let sigilAge = 0, sigilLife = 1.4, sigilRadius = 1;
+  const resetLight = () => { sigilGroup.visible = false; light.clear(); root.classList.remove('casting'); };
+  bus.on('game:state', p => { if (p.state === 'title') resetLight(); });
+  bus.on('wave:start', resetLight);
   function sigil(plan, pos) {
+    sigilGroup.visible = true;
+    if (!reduced.matches) light.cast(plan, pos, P.yaw);
     sigilAge = 0; sigilLife = plan.union ? 2.1 : 1.35; sigilRadius = plan.path === 'guard' ? plan.radius : 2.5;
     const color = new THREE.Color(plan.union ? '#ffe1a0' : plan.color).multiplyScalar(plan.union ? 3.3 : 2.0);
     lineMat.color.copy(color); ringMat.color.copy(color); starMat.color.copy(color);
     // Put the constellation ahead of the sword hand so it reads in the normal shoulder camera.
     const cs = Math.cos(P.yaw), sn = Math.sin(P.yaw);
-    const world = positions.map(([x, z]) => {
+    positions.forEach(([x, z], i) => {
       const dx = x * 1.25, dz = z * 1.25 + 2.1;
-      return new THREE.Vector3(pos.x + dx * cs + dz * sn, 0, pos.z - dx * sn + dz * cs);
+      world[i].set(pos.x + dx * cs + dz * sn, 0, pos.z - dx * sn + dz * cs);
     });
     world.forEach(p => { p.y = game.heightAt(p.x, p.z) + .07; });
     const attr = geo.attributes.position;
     for (let i = 0; i < world.length - 1; i++) { attr.setXYZ(i * 2, ...world[i].toArray()); attr.setXYZ(i * 2 + 1, ...world[i + 1].toArray()); }
     attr.needsUpdate = true;
-    stars.forEach((s, i) => s.position.copy(world[i]));
-    if (plan.union) for (const point of world) game.vfx?.hitGlow?.(point, .7, [1, .82, .4]);
+    if (plan.union) for (const point of world) game.vfx?.hitGlow?.(point, .38, [1, .82, .4]);
     ring.position.copy(pos); ring.position.y = game.heightAt(pos.x, pos.z) + .09;
     lamps.flash(pos.clone().add(new THREE.Vector3(0, 1, 0)), new THREE.Color(plan.color).toArray(), plan.union ? 10 : 6, .45);
   }
   let freezeCountdown = 0;
   const arts = {
     intent, earn, panel: hud,
+    restore({ stars, seals, path }) {
+      intent.stars = stars; intent.seals = new Set(seals); intent.select(path);
+      render();
+    },
     prepare() {
       activeCast = intent.cast();
+      root.classList.add('casting');
+      if (!reduced.matches) light.prepare(activeCast);
       if (!app.params.has('record')) game.camera.setMode('follow', { heading: P.yaw, force: true, blend: 5 });
       render();
     },
@@ -130,7 +156,7 @@ export function createSwordArts(app, game, root) {
         }
       }
       game.camera.shake(plan.union ? .4 : .2);
-      bus.emit('special', { pos: actor.pos.clone(), dir: { x: Math.sin(actor.yaw), y: 0, z: Math.cos(actor.yaw) } });
+      bus.emit('special', { swordArt: true, pos: actor.pos.clone(), dir: { x: Math.sin(actor.yaw), y: 0, z: Math.cos(actor.yaw) } });
       bus.emit('sword:art', { ...plan, name: path.art });
       arts.lastCast = { name: path.art, projectiles: combat.qi.length - beforeQi, healed: actor.hp - beforeHp, union: plan.union };
       if (arts.freezeNext) { arts.freezeNext = false; freezeCountdown = 2; }
@@ -144,14 +170,30 @@ export function createSwordArts(app, game, root) {
     if (freezeCountdown > 0 && --freezeCountdown === 0) app.freeze(true);
     refresh += rawDt;
     if (refresh >= .1) { render(); refresh = 0; }
-    noticeAge += rawDt; notice.style.opacity = noticeAge < 2 ? String(Math.min(1, (2 - noticeAge) * 3)) : '0';
-    if (game.chapter?.modal || game.state !== 'playing') notice.style.opacity = '0';
-    if (!game.paused && !game.chapter?.modal) sigilAge += dt;
-    const fade = Math.max(0, 1 - sigilAge / sigilLife), born = Math.min(1, sigilAge * 9);
+    if (noticeAge < 2 || notice.style.opacity !== '0') {
+      noticeAge += rawDt;
+      notice.style.opacity = game.chapter?.modal || game.state !== 'playing' || noticeAge >= 2
+        ? '0' : String(Math.min(1, (2 - noticeAge) * 3));
+    }
+    if (game.paused || game.chapter?.modal) return;
+    if (P.state !== 'special' && root.classList.contains('casting')) root.classList.remove('casting');
+    if (activeCast) {
+      if (P.state !== 'special') { activeCast = null; light.cancel(); }
+      else if (!reduced.matches) light.gather(P.pos, P.yaw, P.clipT / (P.clipMeta?.hit?.[0]?.[0] ?? .64));
+    }
+    light.update(dt);
+    if (!sigilGroup.visible) return;
+    sigilAge += dt;
+    if (sigilAge >= sigilLife) { sigilGroup.visible = false; return; }
+    const fade = 1 - sigilAge / sigilLife, born = Math.min(1, sigilAge * 9);
     lineMat.opacity = starMat.opacity = fade * born;
     ringMat.opacity = fade * born * .65;
     ring.scale.setScalar((.2 + Math.min(1, sigilAge * 1.8) * .8) * sigilRadius / 2.1);
-    stars.forEach((s, i) => s.scale.setScalar(1 + Math.sin(t * 8 + i) * .2));
+    for (let i = 0; i < world.length; i++) {
+      const k = 1 + Math.sin(sigilAge * 8 + i) * .2;
+      stars.setMatrixAt(i, matrix.makeScale(k,k,k).setPosition(world[i]));
+    }
+    stars.instanceMatrix.needsUpdate = true;
   } });
   return arts;
 }

@@ -1,0 +1,1939 @@
+{
+  "originalManifestBytes": 4698,
+  "preset": "low/med: 1024px delivery variants where smaller; original2k ground normal/ARM retained; high: original sources",
+  "color": "WebP98",
+  "data": "7bit channels + losslessWebP, or retained original",
+  "totalReferencedBytes": {
+    "before": 132183534,
+    "after": 93863728
+  },
+  "villageReferencedBytes": {
+    "before": 120302338,
+    "after": 87875114
+  },
+  "records": [
+    {
+      "source": [
+        "assets/ph/textures/grass_path_3/diffuse_2k.jpg"
+      ],
+      "output": "assets/ph/textures/grass_path_3/diffuse_2k-play1024-5b2cdd95e7.webp",
+      "sourceBytes": 2567895,
+      "bytes": 657856,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "5b2cdd95e744e90981c9a2d0e172d72495aeb9a00bfe0cfcfdd53c244c487b26"
+      ],
+      "sha256": "bec61d5fa4930ba9cef80f19bb4bac241954673d3af087c8e0182aa3890c63c8",
+      "quality": {
+        "rmse": 1.85949,
+        "psnr": 42.743
+      },
+      "color": true,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/textures/rocky_terrain_02/diffuse_2k.jpg"
+      ],
+      "output": "assets/ph/textures/rocky_terrain_02/diffuse_2k-play1024-9b042fe061.webp",
+      "sourceBytes": 3232826,
+      "bytes": 523030,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "9b042fe0618ffbc3650592456d7d8d265ba9a1cb5ce802f5f1d86b7ee79508a1"
+      ],
+      "sha256": "878064858278659827933e4f9261bac41e539325d53dcf5ce17eba416c63d57e",
+      "quality": {
+        "rmse": 1.83772,
+        "psnr": 42.845
+      },
+      "color": true,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/textures/sparse_grass/diffuse_2k.jpg"
+      ],
+      "output": "assets/ph/textures/sparse_grass/diffuse_2k-play1024-3b655de961.webp",
+      "sourceBytes": 3733797,
+      "bytes": 598636,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "3b655de96161164bf2324e136b3409ad8417c9f94750bc008e9c93ee507c2fac"
+      ],
+      "sha256": "3250c88ce24d702cb2d1f43bf92d97fa68c2efb2a68a2e7e9fb472f9b0e7f62d",
+      "quality": {
+        "rmse": 2.31363,
+        "psnr": 40.845
+      },
+      "color": true,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/textures/leafy_grass/diffuse_1k.jpg"
+      ],
+      "output": "assets/ph/textures/leafy_grass/diffuse_1k-play1024-cfa40bc9d9.webp",
+      "sourceBytes": 1195394,
+      "bytes": 727738,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "cfa40bc9d9417d1852db8753a8d5917f110c40101179f63543c382e39bc05e4a"
+      ],
+      "sha256": "7925c260108436d410993904edd76cc6d5a73100ac4d76499f63c732010f2ac0",
+      "quality": {
+        "rmse": 1.93235,
+        "psnr": 42.409
+      },
+      "color": true,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/textures/leafy_grass/nor_gl_1k.jpg"
+      ],
+      "output": "assets/ph/textures/leafy_grass/nor_gl_1k.jpg",
+      "sourceBytes": 1466049,
+      "bytes": 1466049,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "832328216adc0a7e1f70a31d5ee48c9ab7f2152d83816122736cf42ac4b2ebd6"
+      ],
+      "sha256": "832328216adc0a7e1f70a31d5ee48c9ab7f2152d83816122736cf42ac4b2ebd6",
+      "quality": {
+        "rmse": 0.60622,
+        "psnr": 52.478,
+        "normalDegrees": {
+          "mean": 0.485,
+          "p95": 0.9441,
+          "max": 1.581
+        }
+      },
+      "color": false,
+      "normal": true
+    },
+    {
+      "source": [
+        "assets/ph/textures/leafy_grass/arm_1k.jpg"
+      ],
+      "output": "assets/ph/textures/leafy_grass/arm_1k.jpg",
+      "sourceBytes": 1010081,
+      "bytes": 1010081,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "95432451cb2693794459fe7ea339ea9ffdb5959c40373740f80a4aa1703f089d"
+      ],
+      "sha256": "95432451cb2693794459fe7ea339ea9ffdb5959c40373740f80a4aa1703f089d",
+      "quality": {
+        "rmse": 0.56399,
+        "psnr": 53.105
+      },
+      "color": false,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/textures/dry_ground_rocks/diffuse_1k.jpg"
+      ],
+      "output": "assets/ph/textures/dry_ground_rocks/diffuse_1k-play1024-491ac5be54.webp",
+      "sourceBytes": 826834,
+      "bytes": 728358,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "491ac5be54859171730c620ad768a615f600b81ce00d83bbeab8a7aed7b199d8"
+      ],
+      "sha256": "756c36e87764a4f693f901d1ce04f2d5e53ff0822c5d5f15b555ac1abcf65da2",
+      "quality": {
+        "rmse": 2.48141,
+        "psnr": 40.237
+      },
+      "color": true,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/textures/dry_ground_rocks/nor_gl_1k.jpg"
+      ],
+      "output": "assets/ph/textures/dry_ground_rocks/nor_gl_1k.jpg",
+      "sourceBytes": 1263934,
+      "bytes": 1263934,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "0bba49a710d0d1f7497ac7c72db2f0ed622ed07397539ce2d5ba756bf5fb3051"
+      ],
+      "sha256": "0bba49a710d0d1f7497ac7c72db2f0ed622ed07397539ce2d5ba756bf5fb3051",
+      "quality": {
+        "rmse": 0.60934,
+        "psnr": 52.434,
+        "normalDegrees": {
+          "mean": 0.4402,
+          "p95": 0.7743,
+          "max": 1.2277
+        }
+      },
+      "color": false,
+      "normal": true
+    },
+    {
+      "source": [
+        "assets/ph/textures/dry_ground_rocks/arm_1k.jpg"
+      ],
+      "output": "assets/ph/textures/dry_ground_rocks/arm_1k.jpg",
+      "sourceBytes": 268118,
+      "bytes": 268118,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "84f9311dad3a6d0778c738298121c049be7e62e3ec7f15aa14c8cad7ff56e3f3"
+      ],
+      "sha256": "84f9311dad3a6d0778c738298121c049be7e62e3ec7f15aa14c8cad7ff56e3f3",
+      "quality": {
+        "rmse": 0.5606,
+        "psnr": 53.158
+      },
+      "color": false,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/textures/forest_leaves_02/diffuse_1k.jpg"
+      ],
+      "output": "assets/ph/textures/forest_leaves_02/diffuse_1k.jpg",
+      "sourceBytes": 437891,
+      "bytes": 437891,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "2bac85cdc76927fa7dc311037bbbc4dfa2633ea56eb0a24c9cabe163a68c9aa5"
+      ],
+      "sha256": "2bac85cdc76927fa7dc311037bbbc4dfa2633ea56eb0a24c9cabe163a68c9aa5",
+      "quality": {
+        "rmse": 1.43977,
+        "psnr": 44.965
+      },
+      "color": true,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/textures/forest_leaves_02/nor_gl_1k.jpg"
+      ],
+      "output": "assets/ph/textures/forest_leaves_02/nor_gl_1k.jpg",
+      "sourceBytes": 577163,
+      "bytes": 577163,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "cf6a40ab24f44d3e891a92a1c252416ed1192af54ac92a5704bdfbda0805e290"
+      ],
+      "sha256": "cf6a40ab24f44d3e891a92a1c252416ed1192af54ac92a5704bdfbda0805e290",
+      "quality": {
+        "rmse": 0.60712,
+        "psnr": 52.465,
+        "normalDegrees": {
+          "mean": 0.5021,
+          "p95": 1.0023,
+          "max": 1.8708
+        }
+      },
+      "color": false,
+      "normal": true
+    },
+    {
+      "source": [
+        "assets/ph/textures/forest_leaves_02/arm_1k.jpg"
+      ],
+      "output": "assets/ph/textures/forest_leaves_02/arm_1k.jpg",
+      "sourceBytes": 313980,
+      "bytes": 313980,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "af70dcaa5f6c8770504132b5a3c25e9b9b5b431148c8796226492c8fff2bd6eb"
+      ],
+      "sha256": "af70dcaa5f6c8770504132b5a3c25e9b9b5b431148c8796226492c8fff2bd6eb",
+      "quality": {
+        "rmse": 0.55528,
+        "psnr": 53.241
+      },
+      "color": false,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/textures/rock_boulder_dry/diffuse_1k.jpg"
+      ],
+      "output": "assets/ph/textures/rock_boulder_dry/diffuse_1k-play1024-20f653a42f.webp",
+      "sourceBytes": 859211,
+      "bytes": 521356,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "20f653a42fb24f42aa40641663070d578678da49af18cc1049dbdd4ed8679f3c"
+      ],
+      "sha256": "ba9f83c9f79b661ce4e340a2c1e22a1485dd517c31374e70940e62efc6b0e753",
+      "quality": {
+        "rmse": 1.2718,
+        "psnr": 46.042
+      },
+      "color": true,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/textures/rock_boulder_dry/nor_gl_1k.jpg"
+      ],
+      "output": "assets/ph/textures/rock_boulder_dry/nor_gl_1k.jpg",
+      "sourceBytes": 802497,
+      "bytes": 802497,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "5915fea28a97357c78a04fb31c2516f1f7ed1b3a9cef4ae25aa93e4655e6c595"
+      ],
+      "sha256": "5915fea28a97357c78a04fb31c2516f1f7ed1b3a9cef4ae25aa93e4655e6c595",
+      "quality": {
+        "rmse": 0.57594,
+        "psnr": 52.923,
+        "normalDegrees": {
+          "mean": 0.3932,
+          "p95": 0.6609,
+          "max": 0.9725
+        }
+      },
+      "color": false,
+      "normal": true
+    },
+    {
+      "source": [
+        "assets/ph/textures/rock_boulder_dry/arm_1k.jpg"
+      ],
+      "output": "assets/ph/textures/rock_boulder_dry/arm_1k.jpg",
+      "sourceBytes": 784728,
+      "bytes": 784728,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "350d01c63afc01cd9bcb9bc47afdd24292198ff1c5fcef1c49281c1b85dc2872"
+      ],
+      "sha256": "350d01c63afc01cd9bcb9bc47afdd24292198ff1c5fcef1c49281c1b85dc2872",
+      "quality": {
+        "rmse": 0.55915,
+        "psnr": 53.18
+      },
+      "color": false,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/textures/rough_linen/diffuse_1k.jpg"
+      ],
+      "output": "assets/ph/textures/rough_linen/diffuse_1k-play1024-04897d7611.webp",
+      "sourceBytes": 835801,
+      "bytes": 514714,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "04897d7611d7390ddf5b2c6f7273f448dfc48341fdbd1f4f207fa30b331d7f57"
+      ],
+      "sha256": "9f1ae412065265a5024881bc49d546d2807d4ee9f3f5667c5244ce1dbb682a5c",
+      "quality": {
+        "rmse": 1.26445,
+        "psnr": 46.093
+      },
+      "color": true,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/textures/rough_linen/nor_gl_1k.jpg"
+      ],
+      "output": "assets/ph/textures/rough_linen/nor_gl_1k.jpg",
+      "sourceBytes": 916843,
+      "bytes": 916843,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "e2402166d1a489f7414814e69e1836ab672aa24e30bec2d41fea356f81687e53"
+      ],
+      "sha256": "e2402166d1a489f7414814e69e1836ab672aa24e30bec2d41fea356f81687e53",
+      "quality": {
+        "rmse": 0.57991,
+        "psnr": 52.864,
+        "normalDegrees": {
+          "mean": 0.411,
+          "p95": 0.6935,
+          "max": 0.8647
+        }
+      },
+      "color": false,
+      "normal": true
+    },
+    {
+      "source": [
+        "assets/ph/textures/rough_linen/arm_1k.jpg"
+      ],
+      "output": "assets/ph/textures/rough_linen/arm_1k.jpg",
+      "sourceBytes": 1191393,
+      "bytes": 1191393,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "e1ca6b51ed62834063253e08f8f2e23836aa00d72675b960ddd8e608d9f0c7e6"
+      ],
+      "sha256": "e1ca6b51ed62834063253e08f8f2e23836aa00d72675b960ddd8e608d9f0c7e6",
+      "quality": {
+        "rmse": 0.58167,
+        "psnr": 52.837
+      },
+      "color": false,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/textures/brown_leather/diffuse_1k.jpg"
+      ],
+      "output": "assets/ph/textures/brown_leather/diffuse_1k-play1024-7e9e1d6566.webp",
+      "sourceBytes": 503348,
+      "bytes": 470646,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "7e9e1d6566d1fd91d4ceb4966c4820361e85d53a7a828b6bab3b2a093a876cd1"
+      ],
+      "sha256": "169a2a62c63c1d01514bc9f723f1b1f4af7107ade2aeb04cdd214683f77029de",
+      "quality": {
+        "rmse": 1.31318,
+        "psnr": 45.764
+      },
+      "color": true,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/textures/brown_leather/nor_gl_1k.jpg"
+      ],
+      "output": "assets/ph/textures/brown_leather/nor_gl_1k.jpg",
+      "sourceBytes": 863280,
+      "bytes": 863280,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "506a0b7650c2dea285e247f26ed2d0d6ec38fc10dd584359f0d203e9c082236d"
+      ],
+      "sha256": "506a0b7650c2dea285e247f26ed2d0d6ec38fc10dd584359f0d203e9c082236d",
+      "quality": {
+        "rmse": 0.57636,
+        "psnr": 52.917,
+        "normalDegrees": {
+          "mean": 0.3906,
+          "p95": 0.6622,
+          "max": 0.7858
+        }
+      },
+      "color": false,
+      "normal": true
+    },
+    {
+      "source": [
+        "assets/ph/textures/brown_leather/arm_1k.jpg"
+      ],
+      "output": "assets/ph/textures/brown_leather/arm_1k.jpg",
+      "sourceBytes": 436931,
+      "bytes": 436931,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "8f40d242830b2c1310470abfaf2df15f52658d01c21d97dd96f0679589677de1"
+      ],
+      "sha256": "8f40d242830b2c1310470abfaf2df15f52658d01c21d97dd96f0679589677de1",
+      "quality": {
+        "rmse": 0.55579,
+        "psnr": 53.233
+      },
+      "color": false,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/textures/pine_bark/diffuse_1k.jpg"
+      ],
+      "output": "assets/ph/textures/pine_bark/diffuse_1k-play1024-89ddfbff03.webp",
+      "sourceBytes": 837641,
+      "bytes": 495012,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "89ddfbff0388d30caff902ba600cdf75eb1e651ca71ece6594b5a9b27abb47ab"
+      ],
+      "sha256": "b5161483a7ede6a3016a47e57f4c5f0ee051c82379508d17250b2699d97e5255",
+      "quality": {
+        "rmse": 1.32302,
+        "psnr": 45.7
+      },
+      "color": true,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/textures/pine_bark/nor_gl_1k.jpg"
+      ],
+      "output": "assets/ph/textures/pine_bark/nor_gl_1k.jpg",
+      "sourceBytes": 1178440,
+      "bytes": 1178440,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "666e5f175a010f12577687dd8029125bff99110e6a97958afb295b34266437db"
+      ],
+      "sha256": "666e5f175a010f12577687dd8029125bff99110e6a97958afb295b34266437db",
+      "quality": {
+        "rmse": 0.59772,
+        "psnr": 52.601,
+        "normalDegrees": {
+          "mean": 0.4212,
+          "p95": 0.7501,
+          "max": 1.2051
+        }
+      },
+      "color": false,
+      "normal": true
+    },
+    {
+      "source": [
+        "assets/ph/textures/pine_bark/arm_1k.jpg"
+      ],
+      "output": "assets/ph/textures/pine_bark/arm_1k.jpg",
+      "sourceBytes": 810100,
+      "bytes": 810100,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "1ba20ec25c9f43327d6aa0ea809917854cff553ad7f21fb548e853a5b5ec701a"
+      ],
+      "sha256": "1ba20ec25c9f43327d6aa0ea809917854cff553ad7f21fb548e853a5b5ec701a",
+      "quality": {
+        "rmse": 0.56331,
+        "psnr": 53.116
+      },
+      "color": false,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/textures/chinese_cedar_bark/diffuse_1k.jpg"
+      ],
+      "output": "assets/ph/textures/chinese_cedar_bark/diffuse_1k-play1024-53e388eda1.webp",
+      "sourceBytes": 735610,
+      "bytes": 435494,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "53e388eda1394bcb322d5c36f4fceeee23fd6888245a59bbd229d0319f4646cd"
+      ],
+      "sha256": "24b8bb19b7c2e6d393ab68ed0ecf287838d142e2484f38ae478db7e53de559bc",
+      "quality": {
+        "rmse": 1.22672,
+        "psnr": 46.356
+      },
+      "color": true,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/textures/chinese_cedar_bark/nor_gl_1k.jpg"
+      ],
+      "output": "assets/ph/textures/chinese_cedar_bark/nor_gl_1k.jpg",
+      "sourceBytes": 994079,
+      "bytes": 994079,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "38cac49c9d03b6eed86464a02ae36e0d42f526b8ff585814de0251a298d27d7b"
+      ],
+      "sha256": "38cac49c9d03b6eed86464a02ae36e0d42f526b8ff585814de0251a298d27d7b",
+      "quality": {
+        "rmse": 0.58635,
+        "psnr": 52.768,
+        "normalDegrees": {
+          "mean": 0.4051,
+          "p95": 0.6971,
+          "max": 1.3356
+        }
+      },
+      "color": false,
+      "normal": true
+    },
+    {
+      "source": [
+        "assets/ph/textures/chinese_cedar_bark/arm_1k.jpg"
+      ],
+      "output": "assets/ph/textures/chinese_cedar_bark/arm_1k.jpg",
+      "sourceBytes": 677917,
+      "bytes": 677917,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "8289a40736cba2a7010ebdc0b2eb86d8f9ca38a01c1d2c9f496616da6feebe13"
+      ],
+      "sha256": "8289a40736cba2a7010ebdc0b2eb86d8f9ca38a01c1d2c9f496616da6feebe13",
+      "quality": {
+        "rmse": 0.55483,
+        "psnr": 53.248
+      },
+      "color": false,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/textures/weathered_planks/diffuse_1k.jpg"
+      ],
+      "output": "assets/ph/textures/weathered_planks/diffuse_1k-play1024-01c9a372cf.webp",
+      "sourceBytes": 599581,
+      "bytes": 332844,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "01c9a372cfd7a7bf471b59c2458ed3ccecc93448aebf7ba0cc5b3b5b6ed24349"
+      ],
+      "sha256": "fc9bf0c378ae741d6cbc030637eff232339d3c53746c21fe21dfb236876c1bfe",
+      "quality": {
+        "rmse": 1.20964,
+        "psnr": 46.478
+      },
+      "color": true,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/textures/weathered_planks/nor_gl_1k.jpg"
+      ],
+      "output": "assets/ph/textures/weathered_planks/nor_gl_1k.jpg",
+      "sourceBytes": 681552,
+      "bytes": 681552,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "381d298f3194ec4961b04b4912b9b6efea4b2ff7b914dac57e24c8b6b0be6a25"
+      ],
+      "sha256": "381d298f3194ec4961b04b4912b9b6efea4b2ff7b914dac57e24c8b6b0be6a25",
+      "quality": {
+        "rmse": 0.57365,
+        "psnr": 52.958,
+        "normalDegrees": {
+          "mean": 0.3977,
+          "p95": 0.6642,
+          "max": 1.0701
+        }
+      },
+      "color": false,
+      "normal": true
+    },
+    {
+      "source": [
+        "assets/ph/textures/weathered_planks/arm_1k.jpg"
+      ],
+      "output": "assets/ph/textures/weathered_planks/arm_1k.jpg",
+      "sourceBytes": 528272,
+      "bytes": 528272,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "f0d81d945dbb267ed8b411af4db55141ae52b87313403667dd06aead9532fbef"
+      ],
+      "sha256": "f0d81d945dbb267ed8b411af4db55141ae52b87313403667dd06aead9532fbef",
+      "quality": {
+        "rmse": 0.55896,
+        "psnr": 53.183
+      },
+      "color": false,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/textures/japanese_stone_wall/diffuse_1k.jpg"
+      ],
+      "output": "assets/ph/textures/japanese_stone_wall/diffuse_1k-play1024-34d8a9ebf6.webp",
+      "sourceBytes": 1028056,
+      "bytes": 637886,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "34d8a9ebf646a2f868cecc085b9aa2e1efb697038542455f0ed8a90fe70f78a9"
+      ],
+      "sha256": "270dd77c1220382549537fb3fa559865a0cbb5bfabc34b6c3bc9d6c358ec4f6f",
+      "quality": {
+        "rmse": 1.23618,
+        "psnr": 46.289
+      },
+      "color": true,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/textures/japanese_stone_wall/nor_gl_1k.jpg"
+      ],
+      "output": "assets/ph/textures/japanese_stone_wall/nor_gl_1k.jpg",
+      "sourceBytes": 1098900,
+      "bytes": 1098900,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "585d5078fc40c0d128e23c875bd0d6510e9b91d2a7e163060b4f3c26adb139d5"
+      ],
+      "sha256": "585d5078fc40c0d128e23c875bd0d6510e9b91d2a7e163060b4f3c26adb139d5",
+      "quality": {
+        "rmse": 0.59502,
+        "psnr": 52.64,
+        "normalDegrees": {
+          "mean": 0.4076,
+          "p95": 0.7256,
+          "max": 1.7477
+        }
+      },
+      "color": false,
+      "normal": true
+    },
+    {
+      "source": [
+        "assets/ph/textures/japanese_stone_wall/arm_1k.jpg"
+      ],
+      "output": "assets/ph/textures/japanese_stone_wall/arm_1k.jpg",
+      "sourceBytes": 744925,
+      "bytes": 744925,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "f1a93c85b6eca254c36ff784b96cb9375455cbf45661186c2985a40e364d4fba"
+      ],
+      "sha256": "f1a93c85b6eca254c36ff784b96cb9375455cbf45661186c2985a40e364d4fba",
+      "quality": {
+        "rmse": 0.55726,
+        "psnr": 53.21
+      },
+      "color": false,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/textures/ceramic_roof_01/diffuse_1k.jpg"
+      ],
+      "output": "assets/ph/textures/ceramic_roof_01/diffuse_1k-play1024-d16264943b.webp",
+      "sourceBytes": 547031,
+      "bytes": 460776,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "d16264943b3a052a6b91f4ad7c9c1f37c09f2a9e9c503bdb3477f4705c03ff8c"
+      ],
+      "sha256": "a9e2067eb9214247dcdbcd635fe0f7e0b95f8da7ac36447c1f26df515104a292",
+      "quality": {
+        "rmse": 1.89589,
+        "psnr": 42.575
+      },
+      "color": true,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/textures/ceramic_roof_01/nor_gl_1k.jpg"
+      ],
+      "output": "assets/ph/textures/ceramic_roof_01/nor_gl_1k.jpg",
+      "sourceBytes": 675803,
+      "bytes": 675803,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "e845af7ee8587e1452e5c2ed2780d9aaf827e21a88a59d074db66bf270ef58dd"
+      ],
+      "sha256": "e845af7ee8587e1452e5c2ed2780d9aaf827e21a88a59d074db66bf270ef58dd",
+      "quality": {
+        "rmse": 0.59924,
+        "psnr": 52.579,
+        "normalDegrees": {
+          "mean": 0.3852,
+          "p95": 0.6881,
+          "max": 0.9365
+        }
+      },
+      "color": false,
+      "normal": true
+    },
+    {
+      "source": [
+        "assets/ph/textures/ceramic_roof_01/arm_1k.jpg"
+      ],
+      "output": "assets/ph/textures/ceramic_roof_01/arm_1k.jpg",
+      "sourceBytes": 170410,
+      "bytes": 170410,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "76a9fecf7e4f80799b1c6d3d2d4809598364263cd766523c8135658353783120"
+      ],
+      "sha256": "76a9fecf7e4f80799b1c6d3d2d4809598364263cd766523c8135658353783120",
+      "quality": {
+        "rmse": 0.55864,
+        "psnr": 53.188
+      },
+      "color": false,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/models/rock_moss_set_02/textures/rock_moss_set_02_nor_gl_1k.jpg"
+      ],
+      "output": "assets/ph/models/rock_moss_set_02/textures/rock_moss_set_02_nor_gl_1k.jpg",
+      "sourceBytes": 273527,
+      "bytes": 273527,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "dd2503789089fb72ef469efd14364d393e769c0de8781a251475cac7e0b6f51d"
+      ],
+      "sha256": "dd2503789089fb72ef469efd14364d393e769c0de8781a251475cac7e0b6f51d",
+      "quality": {
+        "rmse": 0.56804,
+        "psnr": 53.043,
+        "normalDegrees": {
+          "mean": 0.3987,
+          "p95": 0.746,
+          "max": 2.7937
+        }
+      },
+      "color": false,
+      "normal": true
+    },
+    {
+      "source": [
+        "assets/ph/models/rock_moss_set_02/textures/rock_moss_set_02_diff_1k.jpg"
+      ],
+      "output": "assets/ph/models/rock_moss_set_02/textures/rock_moss_set_02_diff_1k.jpg",
+      "sourceBytes": 194307,
+      "bytes": 194307,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "91dd2cc77d5198b067d77e5bdb3fa8ee7b8950aeff5aec2c1ccaddb76dcca481"
+      ],
+      "sha256": "91dd2cc77d5198b067d77e5bdb3fa8ee7b8950aeff5aec2c1ccaddb76dcca481",
+      "quality": {
+        "rmse": 0.93316,
+        "psnr": 48.732
+      },
+      "color": true,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/models/rock_moss_set_02/textures/rock_moss_set_02_rough_1k.jpg"
+      ],
+      "output": "assets/ph/models/rock_moss_set_02/textures/rock_moss_set_02_rough_1k.jpg",
+      "sourceBytes": 146226,
+      "bytes": 146226,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "12252219a98a560940359973e83af831abdcfab0ead3f0a2a7b135a0143105f1"
+      ],
+      "sha256": "12252219a98a560940359973e83af831abdcfab0ead3f0a2a7b135a0143105f1",
+      "quality": {
+        "rmse": 0.50333,
+        "psnr": 54.094
+      },
+      "color": false,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/models/rock_moss_set_01/textures/rock_moss_set_01_nor_gl_1k.jpg"
+      ],
+      "output": "assets/ph/models/rock_moss_set_01/textures/rock_moss_set_01_nor_gl_1k.jpg",
+      "sourceBytes": 209975,
+      "bytes": 209975,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "eb4aad3f207f1dc5b624d74ae240372171626a66912bd71adf7bd3e518181d6e"
+      ],
+      "sha256": "eb4aad3f207f1dc5b624d74ae240372171626a66912bd71adf7bd3e518181d6e",
+      "quality": {
+        "rmse": 0.54367,
+        "psnr": 53.424,
+        "normalDegrees": {
+          "mean": 0.3814,
+          "p95": 0.6865,
+          "max": 1.0201
+        }
+      },
+      "color": false,
+      "normal": true
+    },
+    {
+      "source": [
+        "assets/ph/models/rock_moss_set_01/textures/rock_moss_set_01_diff_1k.jpg"
+      ],
+      "output": "assets/ph/models/rock_moss_set_01/textures/rock_moss_set_01_diff_1k.jpg",
+      "sourceBytes": 168099,
+      "bytes": 168099,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "40cea65d8aa4ee73a93b04af19963834d061eee9779c3fc2c1cba76eef812ccc"
+      ],
+      "sha256": "40cea65d8aa4ee73a93b04af19963834d061eee9779c3fc2c1cba76eef812ccc",
+      "quality": {
+        "rmse": 0.90086,
+        "psnr": 49.038
+      },
+      "color": true,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/models/rock_moss_set_01/textures/rock_moss_set_01_rough_1k.jpg"
+      ],
+      "output": "assets/ph/models/rock_moss_set_01/textures/rock_moss_set_01_rough_1k.jpg",
+      "sourceBytes": 82624,
+      "bytes": 82624,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "4d6ec46623abd8e2cdb855f59c7ce31873ad61b36b60e4de579e9e776a497c6b"
+      ],
+      "sha256": "4d6ec46623abd8e2cdb855f59c7ce31873ad61b36b60e4de579e9e776a497c6b",
+      "quality": {
+        "rmse": 0.49904,
+        "psnr": 54.168
+      },
+      "color": false,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/models/namaqualand_boulder_05/textures/namaqualand_boulder_05_nor_gl_1k.jpg"
+      ],
+      "output": "assets/ph/models/namaqualand_boulder_05/textures/namaqualand_boulder_05_nor_gl_1k.jpg",
+      "sourceBytes": 1099873,
+      "bytes": 1099873,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "027359a8a79febee925cc29af3106cc12bdeed5bc91cb26f1d88f589c77f448d"
+      ],
+      "sha256": "027359a8a79febee925cc29af3106cc12bdeed5bc91cb26f1d88f589c77f448d",
+      "quality": {
+        "rmse": 0.5887,
+        "psnr": 52.733,
+        "normalDegrees": {
+          "mean": 0.4169,
+          "p95": 0.7347,
+          "max": 1.06
+        }
+      },
+      "color": false,
+      "normal": true
+    },
+    {
+      "source": [
+        "assets/ph/models/namaqualand_boulder_05/textures/namaqualand_boulder_05_diff_1k.jpg"
+      ],
+      "output": "assets/ph/models/namaqualand_boulder_05/textures/namaqualand_boulder_05_diff_1k-play1024-58d1fba55e.webp",
+      "sourceBytes": 867775,
+      "bytes": 508930,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "58d1fba55e16a56fe2d6e016ac75bcddfbc3bb2273ca8c9127f1de497c54db2a"
+      ],
+      "sha256": "3f3778814f03d02c0f82b5f4c6311be8265d0ad9b458746332ccfc1da64880d1",
+      "quality": {
+        "rmse": 1.30233,
+        "psnr": 45.836
+      },
+      "color": true,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/models/namaqualand_boulder_05/textures/namaqualand_boulder_05_arm_1k.jpg"
+      ],
+      "output": "assets/ph/models/namaqualand_boulder_05/textures/namaqualand_boulder_05_arm_1k.jpg",
+      "sourceBytes": 713844,
+      "bytes": 713844,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "1466c8467188f54c2fb655b05f9e1d0a9a93a366f3cd45878bcf6905487c5f3e"
+      ],
+      "sha256": "1466c8467188f54c2fb655b05f9e1d0a9a93a366f3cd45878bcf6905487c5f3e",
+      "quality": {
+        "rmse": 0.54152,
+        "psnr": 53.459
+      },
+      "color": false,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/models/boulder_01/textures/boulder_01_nor_gl_1k.jpg"
+      ],
+      "output": "assets/ph/models/boulder_01/textures/boulder_01_nor_gl_1k.jpg",
+      "sourceBytes": 1183552,
+      "bytes": 1183552,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "0810cf6e89d89bb6eb065b4d2e2855288f5dcbd2c15c6e40ab90d462021b50aa"
+      ],
+      "sha256": "0810cf6e89d89bb6eb065b4d2e2855288f5dcbd2c15c6e40ab90d462021b50aa",
+      "quality": {
+        "rmse": 0.60756,
+        "psnr": 52.459,
+        "normalDegrees": {
+          "mean": 0.4343,
+          "p95": 0.7825,
+          "max": 1.2501
+        }
+      },
+      "color": false,
+      "normal": true
+    },
+    {
+      "source": [
+        "assets/ph/models/boulder_01/textures/boulder_01_diff_1k.jpg"
+      ],
+      "output": "assets/ph/models/boulder_01/textures/boulder_01_diff_1k-play1024-c38f0e918f.webp",
+      "sourceBytes": 987467,
+      "bytes": 595074,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "c38f0e918f6dc16b8d386ba3cdd89805c78320c119a1ceec85856f82b09a65b8"
+      ],
+      "sha256": "4b752e4081a3a9f90a837bd850183c4e85fc86ac4b550d3a8367bcbf373867cd",
+      "quality": {
+        "rmse": 1.51605,
+        "psnr": 44.517
+      },
+      "color": true,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/models/boulder_01/textures/boulder_01_arm_1k.jpg"
+      ],
+      "output": "assets/ph/models/boulder_01/textures/boulder_01_arm_1k.jpg",
+      "sourceBytes": 659386,
+      "bytes": 659386,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "c57187c5746b6be913fa53846cb44ff78743e7ca5000f131c9627b99563c2b87"
+      ],
+      "sha256": "c57187c5746b6be913fa53846cb44ff78743e7ca5000f131c9627b99563c2b87",
+      "quality": {
+        "rmse": 0.54707,
+        "psnr": 53.37
+      },
+      "color": false,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/models/stone_01/textures/stone_01_nor_gl_1k.jpg"
+      ],
+      "output": "assets/ph/models/stone_01/textures/stone_01_nor_gl_1k.jpg",
+      "sourceBytes": 1012665,
+      "bytes": 1012665,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "4d08a934f846913e96152260c824f7d5e642350ede76569ce82d6dc50c45f535"
+      ],
+      "sha256": "4d08a934f846913e96152260c824f7d5e642350ede76569ce82d6dc50c45f535",
+      "quality": {
+        "rmse": 0.58819,
+        "psnr": 52.74,
+        "normalDegrees": {
+          "mean": 0.4073,
+          "p95": 0.6971,
+          "max": 1.0773
+        }
+      },
+      "color": false,
+      "normal": true
+    },
+    {
+      "source": [
+        "assets/ph/models/stone_01/textures/stone_01_diff_1k.jpg"
+      ],
+      "output": "assets/ph/models/stone_01/textures/stone_01_diff_1k-play1024-c3171a6108.webp",
+      "sourceBytes": 649135,
+      "bytes": 356096,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "c3171a6108bf1b3656b4a3576b329065d7acf6e337506a9e1a15511300c8fc88"
+      ],
+      "sha256": "b2933c5293d38cfe24651407dfe24896fd3a6eb903e94a38abbaac88b4e49609",
+      "quality": {
+        "rmse": 1.23607,
+        "psnr": 46.29
+      },
+      "color": true,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/models/stone_01/textures/stone_01_arm_1k.jpg"
+      ],
+      "output": "assets/ph/models/stone_01/textures/stone_01_arm_1k.jpg",
+      "sourceBytes": 846334,
+      "bytes": 846334,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "1cb342823b2883e9885bf7bfe0ed12cd897d2f99a49d3c25b5e2c8f30f38263e"
+      ],
+      "sha256": "1cb342823b2883e9885bf7bfe0ed12cd897d2f99a49d3c25b5e2c8f30f38263e",
+      "quality": {
+        "rmse": 0.53909,
+        "psnr": 53.498
+      },
+      "color": false,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/models/rock_face_01/textures/rock_face_01_nor_gl_1k.jpg"
+      ],
+      "output": "assets/ph/models/rock_face_01/textures/rock_face_01_nor_gl_1k.jpg",
+      "sourceBytes": 1023400,
+      "bytes": 1023400,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "9a9d85b9a01f4e24fc9ceec8baf96c019f552bca69591ff544c7a725e28b1d97"
+      ],
+      "sha256": "9a9d85b9a01f4e24fc9ceec8baf96c019f552bca69591ff544c7a725e28b1d97",
+      "quality": {
+        "rmse": 0.59424,
+        "psnr": 52.652,
+        "normalDegrees": {
+          "mean": 0.4126,
+          "p95": 0.7335,
+          "max": 1.1782
+        }
+      },
+      "color": false,
+      "normal": true
+    },
+    {
+      "source": [
+        "assets/ph/models/rock_face_01/textures/rock_face_01_diff_1k.jpg"
+      ],
+      "output": "assets/ph/models/rock_face_01/textures/rock_face_01_diff_1k-play1024-41bd26ed2d.webp",
+      "sourceBytes": 853749,
+      "bytes": 505706,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "41bd26ed2db1332b1ebb4b1326fd8af4d21f0f0eb57b8ea385033115c722cfdb"
+      ],
+      "sha256": "d84ace3478b91d5794da2ffb445ab28ecc60266511645bde2453c310feb46310",
+      "quality": {
+        "rmse": 1.35427,
+        "psnr": 45.497
+      },
+      "color": true,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/models/rock_face_01/textures/rock_face_01_arm_1k.jpg"
+      ],
+      "output": "assets/ph/models/rock_face_01/textures/rock_face_01_arm_1k.jpg",
+      "sourceBytes": 693610,
+      "bytes": 693610,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "59128c79d207a50a69a38002986135ade3b19642d26158cec141eca41578c9ca"
+      ],
+      "sha256": "59128c79d207a50a69a38002986135ade3b19642d26158cec141eca41578c9ca",
+      "quality": {
+        "rmse": 0.53464,
+        "psnr": 53.57
+      },
+      "color": false,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/models/rock_07/textures/rock_07_nor_gl_1k.jpg"
+      ],
+      "output": "assets/ph/models/rock_07/textures/rock_07_nor_gl_1k.jpg",
+      "sourceBytes": 766986,
+      "bytes": 766986,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "57cb2210951aeb376164fce5f7c65f03e5599def04873b56cad0f173c275d78d"
+      ],
+      "sha256": "57cb2210951aeb376164fce5f7c65f03e5599def04873b56cad0f173c275d78d",
+      "quality": {
+        "rmse": 0.57563,
+        "psnr": 52.928,
+        "normalDegrees": {
+          "mean": 0.4001,
+          "p95": 0.6662,
+          "max": 0.9526
+        }
+      },
+      "color": false,
+      "normal": true
+    },
+    {
+      "source": [
+        "assets/ph/models/rock_07/textures/rock_07_diff_1k.jpg"
+      ],
+      "output": "assets/ph/models/rock_07/textures/rock_07_diff_1k-play1024-8ff1965aa1.webp",
+      "sourceBytes": 635452,
+      "bytes": 359690,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "8ff1965aa1664cc4abcc0131c44ee2b97ab14d6e131d7a51429ff261eeb101c8"
+      ],
+      "sha256": "cca7667d04e2309b7c5237fbfcbeba7101279ea5e1f0c63d6622862798859d38",
+      "quality": {
+        "rmse": 1.21549,
+        "psnr": 46.436
+      },
+      "color": true,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/models/rock_07/textures/rock_07_arm_1k.jpg"
+      ],
+      "output": "assets/ph/models/rock_07/textures/rock_07_arm_1k.jpg",
+      "sourceBytes": 309735,
+      "bytes": 309735,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "1ed76e9a8542c76bdc6b7b018720ae1f52cd75d9f5ae719f613de3f5032cf4da"
+      ],
+      "sha256": "1ed76e9a8542c76bdc6b7b018720ae1f52cd75d9f5ae719f613de3f5032cf4da",
+      "quality": {
+        "rmse": 0.51281,
+        "psnr": 53.932
+      },
+      "color": false,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/models/namaqualand_boulder_02/textures/namaqualand_boulder_02_nor_gl_1k.jpg"
+      ],
+      "output": "assets/ph/models/namaqualand_boulder_02/textures/namaqualand_boulder_02_nor_gl_1k.jpg",
+      "sourceBytes": 1031460,
+      "bytes": 1031460,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "2407a9915ea0cf42b164d42f548618145da892b948327fff67bef6123790a5d7"
+      ],
+      "sha256": "2407a9915ea0cf42b164d42f548618145da892b948327fff67bef6123790a5d7",
+      "quality": {
+        "rmse": 0.58536,
+        "psnr": 52.782,
+        "normalDegrees": {
+          "mean": 0.4077,
+          "p95": 0.6948,
+          "max": 1.0771
+        }
+      },
+      "color": false,
+      "normal": true
+    },
+    {
+      "source": [
+        "assets/ph/models/namaqualand_boulder_02/textures/namaqualand_boulder_02_diff_1k.jpg"
+      ],
+      "output": "assets/ph/models/namaqualand_boulder_02/textures/namaqualand_boulder_02_diff_1k-play1024-e567620fa0.webp",
+      "sourceBytes": 1010348,
+      "bytes": 616644,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "e567620fa04906e023e3d3b49860dd32db39b368d72ecfc10ad005945fd4034d"
+      ],
+      "sha256": "15f73a6d2b579c36c03f2a8b2b1a71620bc7571306573749959294b3eabc8ee7",
+      "quality": {
+        "rmse": 1.36471,
+        "psnr": 45.43
+      },
+      "color": true,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/models/namaqualand_boulder_02/textures/namaqualand_boulder_02_arm_1k.jpg"
+      ],
+      "output": "assets/ph/models/namaqualand_boulder_02/textures/namaqualand_boulder_02_arm_1k.jpg",
+      "sourceBytes": 796910,
+      "bytes": 796910,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "e67643f5de3e2bfdd07fae1137eff0b9d86745a8c60ccac7e64b62e85ae9cee0"
+      ],
+      "sha256": "e67643f5de3e2bfdd07fae1137eff0b9d86745a8c60ccac7e64b62e85ae9cee0",
+      "quality": {
+        "rmse": 0.55859,
+        "psnr": 53.189
+      },
+      "color": false,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/models/rock_09/textures/rock_09_nor_gl_1k.jpg"
+      ],
+      "output": "assets/ph/models/rock_09/textures/rock_09_nor_gl_1k.jpg",
+      "sourceBytes": 757031,
+      "bytes": 757031,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "2195b5c7da3a23af2a5f93dbb20f38bc069028509b106397bc8d2aee0bc55729"
+      ],
+      "sha256": "2195b5c7da3a23af2a5f93dbb20f38bc069028509b106397bc8d2aee0bc55729",
+      "quality": {
+        "rmse": 0.58913,
+        "psnr": 52.727,
+        "normalDegrees": {
+          "mean": 0.4048,
+          "p95": 0.6761,
+          "max": 1.0142
+        }
+      },
+      "color": false,
+      "normal": true
+    },
+    {
+      "source": [
+        "assets/ph/models/rock_09/textures/rock_09_diff_1k.jpg"
+      ],
+      "output": "assets/ph/models/rock_09/textures/rock_09_diff_1k-play1024-afb7ae5ae8.webp",
+      "sourceBytes": 595103,
+      "bytes": 338042,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "afb7ae5ae82238d304aba589391ac6bc87f7cf1dbfe50980c21f762cfdd87efd"
+      ],
+      "sha256": "46df4316f61c36f2c4cac504aee172cc9cb01b1a34099ae4c10438cf625d77f0",
+      "quality": {
+        "rmse": 1.1937,
+        "psnr": 46.593
+      },
+      "color": true,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/models/rock_09/textures/rock_09_arm_1k.jpg"
+      ],
+      "output": "assets/ph/models/rock_09/textures/rock_09_arm_1k.jpg",
+      "sourceBytes": 322950,
+      "bytes": 322950,
+      "width": 1024,
+      "height": 1024,
+      "sourceSha256": [
+        "594e2cec49e6bb40bd9bab2649e37dcc261079456cf4d6f680f56770c19db5ea"
+      ],
+      "sha256": "594e2cec49e6bb40bd9bab2649e37dcc261079456cf4d6f680f56770c19db5ea",
+      "quality": {
+        "rmse": 0.53444,
+        "psnr": 53.573
+      },
+      "color": false,
+      "normal": false
+    },
+    {
+      "source": [
+        "assets/ph/textures/grass_path_3/nor_gl_2k.jpg"
+      ],
+      "output": "assets/ph/textures/grass_path_3/nor_gl_2k.jpg",
+      "sourceBytes": 2328291,
+      "bytes": 2328291,
+      "width": 2048,
+      "height": 2048,
+      "sourceSha256": [
+        "c44519f000e9ad573520c393cffd7965bcd907228c42e2813514444222446a06"
+      ],
+      "sha256": "c44519f000e9ad573520c393cffd7965bcd907228c42e2813514444222446a06",
+      "retainedOriginal": true,
+      "color": false,
+      "normal": true,
+      "quality": {
+        "rmse": 0,
+        "psnr": null
+      }
+    },
+    {
+      "source": [
+        "assets/ph/textures/grass_path_3/arm_2k.jpg"
+      ],
+      "output": "assets/ph/textures/grass_path_3/arm_2k.jpg",
+      "sourceBytes": 1359918,
+      "bytes": 1359918,
+      "width": 2048,
+      "height": 2048,
+      "sourceSha256": [
+        "86d31ffd120556ecbff0977b1935dbf83ff2d8c78a1bee2b620522c7dc9bc3f5"
+      ],
+      "sha256": "86d31ffd120556ecbff0977b1935dbf83ff2d8c78a1bee2b620522c7dc9bc3f5",
+      "retainedOriginal": true,
+      "color": false,
+      "normal": false,
+      "quality": {
+        "rmse": 0,
+        "psnr": null
+      }
+    },
+    {
+      "source": [
+        "assets/ph/textures/rocky_terrain_02/nor_gl_2k.jpg"
+      ],
+      "output": "assets/ph/textures/rocky_terrain_02/nor_gl_2k.jpg",
+      "sourceBytes": 4149208,
+      "bytes": 4149208,
+      "width": 2048,
+      "height": 2048,
+      "sourceSha256": [
+        "556ed903180a9431b253fc1c334c769dc4615c5c0f4ef1cedf20533ae8409ce8"
+      ],
+      "sha256": "556ed903180a9431b253fc1c334c769dc4615c5c0f4ef1cedf20533ae8409ce8",
+      "retainedOriginal": true,
+      "color": false,
+      "normal": true,
+      "quality": {
+        "rmse": 0,
+        "psnr": null
+      }
+    },
+    {
+      "source": [
+        "assets/ph/textures/rocky_terrain_02/arm_2k.jpg"
+      ],
+      "output": "assets/ph/textures/rocky_terrain_02/arm_2k.jpg",
+      "sourceBytes": 1960945,
+      "bytes": 1960945,
+      "width": 2048,
+      "height": 2048,
+      "sourceSha256": [
+        "8d658c2836ca4b8e436b29cc4b909ac273289f689cd064c459d7e9ae0d554789"
+      ],
+      "sha256": "8d658c2836ca4b8e436b29cc4b909ac273289f689cd064c459d7e9ae0d554789",
+      "retainedOriginal": true,
+      "color": false,
+      "normal": false,
+      "quality": {
+        "rmse": 0,
+        "psnr": null
+      }
+    },
+    {
+      "source": [
+        "assets/ph/textures/sparse_grass/nor_gl_2k.jpg"
+      ],
+      "output": "assets/ph/textures/sparse_grass/nor_gl_2k.jpg",
+      "sourceBytes": 5892473,
+      "bytes": 5892473,
+      "width": 2048,
+      "height": 2048,
+      "sourceSha256": [
+        "5539a5913653a106a4e8a699a1d288f0b41907775b5fb36156ef5be2e937718b"
+      ],
+      "sha256": "5539a5913653a106a4e8a699a1d288f0b41907775b5fb36156ef5be2e937718b",
+      "retainedOriginal": true,
+      "color": false,
+      "normal": true,
+      "quality": {
+        "rmse": 0,
+        "psnr": null
+      }
+    },
+    {
+      "source": [
+        "assets/ph/textures/sparse_grass/arm_2k.jpg"
+      ],
+      "output": "assets/ph/textures/sparse_grass/arm_2k.jpg",
+      "sourceBytes": 3835537,
+      "bytes": 3835537,
+      "width": 2048,
+      "height": 2048,
+      "sourceSha256": [
+        "f498dcdbfd1c29b6c36232fc56e69d467be7d6d1d180d2a294138d9c725d6b66"
+      ],
+      "sha256": "f498dcdbfd1c29b6c36232fc56e69d467be7d6d1d180d2a294138d9c725d6b66",
+      "retainedOriginal": true,
+      "color": false,
+      "normal": false,
+      "quality": {
+        "rmse": 0,
+        "psnr": null
+      }
+    }
+  ],
+  "modelRecords": [
+    {
+      "source": "assets/models/enemy-archer.glb",
+      "output": "assets/models/enemy-archer-play.glb",
+      "sourceBytes": 5733736,
+      "bytes": 4008908,
+      "sourceSha256": "85b9a610e953665bb3ebeb54b046cf491d4e416cbfbfc300158ddefe5cd61409",
+      "sha256": "a47a9c92245425699b6727be18a01439468348dda23c7381aa2652f191f1a504",
+      "images": [
+        {
+          "image": 0,
+          "sourceBytes": 1602337,
+          "bytes": 337378,
+          "converted": true,
+          "width": 1024,
+          "height": 1024,
+          "quality": {
+            "rmse": 0.59902,
+            "psnr": 52.582,
+            "normalDegrees": {
+              "mean": 0.4875,
+              "p95": 0.6404,
+              "max": 0.7944
+            }
+          }
+        },
+        {
+          "image": 1,
+          "sourceBytes": 668081,
+          "bytes": 208064,
+          "converted": true,
+          "width": 1024,
+          "height": 1024,
+          "quality": {
+            "rmse": 1.22128,
+            "psnr": 46.395
+          }
+        },
+        {
+          "image": 2,
+          "sourceBytes": 580486,
+          "bytes": 580486,
+          "converted": false,
+          "width": 1024,
+          "height": 1024,
+          "quality": {
+            "rmse": 0.51132,
+            "psnr": 53.957
+          }
+        }
+      ],
+      "delivery": "assets/models/enemy-archer-play.glb.gz",
+      "deliveryBytes": 2766098
+    },
+    {
+      "source": "assets/models/enemy-assassin.glb",
+      "output": "assets/models/enemy-assassin-play.glb",
+      "sourceBytes": 6086520,
+      "bytes": 4304984,
+      "sourceSha256": "791ad776514cded86526049914978b7355dd2c26e36e5dc8fc5d1fd23fe2201c",
+      "sha256": "f199eaa1974230b6e19fa2dc9cc78c1725a91775119d0d91f8a32d36bf319a94",
+      "images": [
+        {
+          "image": 0,
+          "sourceBytes": 1636783,
+          "bytes": 353766,
+          "converted": true,
+          "width": 1024,
+          "height": 1024,
+          "quality": {
+            "rmse": 0.62762,
+            "psnr": 52.177,
+            "normalDegrees": {
+              "mean": 0.5241,
+              "p95": 0.6404,
+              "max": 0.7891
+            }
+          }
+        },
+        {
+          "image": 1,
+          "sourceBytes": 736202,
+          "bytes": 237532,
+          "converted": true,
+          "width": 1024,
+          "height": 1024,
+          "quality": {
+            "rmse": 1.30371,
+            "psnr": 45.827
+          }
+        },
+        {
+          "image": 2,
+          "sourceBytes": 733173,
+          "bytes": 733173,
+          "converted": false,
+          "width": 1024,
+          "height": 1024,
+          "quality": {
+            "rmse": 0.51631,
+            "psnr": 53.873
+          }
+        }
+      ],
+      "delivery": "assets/models/enemy-assassin-play.glb.gz",
+      "deliveryBytes": 2975726
+    },
+    {
+      "source": "assets/models/enemy-bandit.glb",
+      "output": "assets/models/enemy-bandit-play.glb",
+      "sourceBytes": 6299972,
+      "bytes": 4377256,
+      "sourceSha256": "69d73cd028dc1a8841c269273bcc9de7d152d1e86ff44245d31b7e1595fc8a89",
+      "sha256": "82800e16b30c70752e64ac6e3630bd434e124ca578d635c11bb887887e9197ce",
+      "images": [
+        {
+          "image": 0,
+          "sourceBytes": 1743325,
+          "bytes": 389700,
+          "converted": true,
+          "width": 1024,
+          "height": 1024,
+          "quality": {
+            "rmse": 0.62127,
+            "psnr": 52.265,
+            "normalDegrees": {
+              "mean": 0.5115,
+              "p95": 0.6404,
+              "max": 0.8225
+            }
+          }
+        },
+        {
+          "image": 1,
+          "sourceBytes": 860047,
+          "bytes": 290806,
+          "converted": true,
+          "width": 1024,
+          "height": 1024,
+          "quality": {
+            "rmse": 1.37183,
+            "psnr": 45.385
+          }
+        },
+        {
+          "image": 2,
+          "sourceBytes": 675437,
+          "bytes": 675437,
+          "converted": false,
+          "width": 1024,
+          "height": 1024,
+          "quality": {
+            "rmse": 0.51754,
+            "psnr": 53.852
+          }
+        }
+      ],
+      "delivery": "assets/models/enemy-bandit-play.glb.gz",
+      "deliveryBytes": 3038290
+    },
+    {
+      "source": "assets/models/enemy-shieldman.glb",
+      "output": "assets/models/enemy-shieldman-play.glb",
+      "sourceBytes": 5794676,
+      "bytes": 4334880,
+      "sourceSha256": "db35882fff3a69d71ec3b8d0be104a7b3e58f74ec81e34525e8d90d52c66b312",
+      "sha256": "a3b6812dcebda1546df4b16a5e8b8174db13b7d99e31a1f2a46f5acf957e492d",
+      "images": [
+        {
+          "image": 0,
+          "sourceBytes": 1296617,
+          "bytes": 272628,
+          "converted": true,
+          "width": 1024,
+          "height": 1024,
+          "quality": {
+            "rmse": 0.62684,
+            "psnr": 52.188,
+            "normalDegrees": {
+              "mean": 0.524,
+              "p95": 0.6404,
+              "max": 0.7931
+            }
+          }
+        },
+        {
+          "image": 1,
+          "sourceBytes": 622548,
+          "bytes": 193192,
+          "converted": true,
+          "width": 1024,
+          "height": 1024,
+          "quality": {
+            "rmse": 1.16146,
+            "psnr": 46.831
+          }
+        },
+        {
+          "image": 2,
+          "sourceBytes": 885087,
+          "bytes": 878450,
+          "converted": true,
+          "width": 1024,
+          "height": 1024,
+          "quality": {
+            "rmse": 0.52109,
+            "psnr": 53.793
+          }
+        }
+      ],
+      "delivery": "assets/models/enemy-shieldman-play.glb.gz",
+      "deliveryBytes": 3012888
+    },
+    {
+      "source": "assets/models/enemy-spearman.glb",
+      "output": "assets/models/enemy-spearman-play.glb",
+      "sourceBytes": 6244284,
+      "bytes": 4274340,
+      "sourceSha256": "fa7a721549f517c51d5641024499faac961de7d6be0a407620506060ebbd3818",
+      "sha256": "5c86262173ab165d9531337ed6a0196c859fca6ebf4357e3444da87b6415537b",
+      "images": [
+        {
+          "image": 0,
+          "sourceBytes": 1893306,
+          "bytes": 438380,
+          "converted": true,
+          "width": 1024,
+          "height": 1024,
+          "quality": {
+            "rmse": 0.60841,
+            "psnr": 52.447,
+            "normalDegrees": {
+              "mean": 0.4998,
+              "p95": 0.6404,
+              "max": 0.7668
+            }
+          }
+        },
+        {
+          "image": 1,
+          "sourceBytes": 758132,
+          "bytes": 242964,
+          "converted": true,
+          "width": 1024,
+          "height": 1024,
+          "quality": {
+            "rmse": 1.22281,
+            "psnr": 46.384
+          }
+        },
+        {
+          "image": 2,
+          "sourceBytes": 612025,
+          "bytes": 612025,
+          "converted": false,
+          "width": 1024,
+          "height": 1024,
+          "quality": {
+            "rmse": 0.51318,
+            "psnr": 53.925
+          }
+        }
+      ],
+      "delivery": "assets/models/enemy-spearman-play.glb.gz",
+      "deliveryBytes": 2963651
+    },
+    {
+      "source": "assets/models/enemy-swordmaster.glb",
+      "output": "assets/models/enemy-swordmaster-play.glb",
+      "sourceBytes": 5473496,
+      "bytes": 4109832,
+      "sourceSha256": "49fabc791f7547bff60bb424a6722a25094716a9440a4cb94107698d5dfc69af",
+      "sha256": "c299d17a921cdb8f56d07804809986e823cd3292ca409b4c47fc8bb22f7183ef",
+      "images": [
+        {
+          "image": 0,
+          "sourceBytes": 1178603,
+          "bytes": 244274,
+          "converted": true,
+          "width": 1024,
+          "height": 1024,
+          "quality": {
+            "rmse": 0.62419,
+            "psnr": 52.224,
+            "normalDegrees": {
+              "mean": 0.5228,
+              "p95": 0.6404,
+              "max": 0.7507
+            }
+          }
+        },
+        {
+          "image": 1,
+          "sourceBytes": 620038,
+          "bytes": 190550,
+          "converted": true,
+          "width": 1024,
+          "height": 1024,
+          "quality": {
+            "rmse": 1.18502,
+            "psnr": 46.656
+          }
+        },
+        {
+          "image": 2,
+          "sourceBytes": 655974,
+          "bytes": 655974,
+          "converted": false,
+          "width": 1024,
+          "height": 1024,
+          "quality": {
+            "rmse": 0.50914,
+            "psnr": 53.994
+          }
+        }
+      ],
+      "delivery": "assets/models/enemy-swordmaster-play.glb.gz",
+      "deliveryBytes": 2744485
+    },
+    {
+      "source": "assets/models/hero-tripo.glb",
+      "output": "assets/models/hero-tripo-play.glb",
+      "sourceBytes": 7810156,
+      "bytes": 6546968,
+      "sourceSha256": "9e6d5986828f805bfe6c367f0ad9d0a273de730563165e410fa98730b74baff6",
+      "sha256": "64cb8ee853abc72f2ff2972b6c15fea8d5b47d800530031387fea83440e03301",
+      "images": [
+        {
+          "image": 0,
+          "sourceBytes": 1114026,
+          "bytes": 235882,
+          "converted": true,
+          "width": 1024,
+          "height": 1024,
+          "quality": {
+            "rmse": 0.62347,
+            "psnr": 52.234,
+            "normalDegrees": {
+              "mean": 0.5213,
+              "p95": 0.6404,
+              "max": 1.2737
+            }
+          }
+        },
+        {
+          "image": 1,
+          "sourceBytes": 547250,
+          "bytes": 162092,
+          "converted": true,
+          "width": 1024,
+          "height": 1024,
+          "quality": {
+            "rmse": 1.17746,
+            "psnr": 46.712
+          }
+        },
+        {
+          "image": 2,
+          "sourceBytes": 636470,
+          "bytes": 636470,
+          "converted": false,
+          "width": 1024,
+          "height": 1024,
+          "quality": {
+            "rmse": 0.51211,
+            "psnr": 53.944
+          }
+        }
+      ],
+      "delivery": "assets/models/hero-tripo-play.glb.gz",
+      "deliveryBytes": 3793777
+    }
+  ],
+  "gzipRecords": [
+    {
+      "source": "assets/models/enemy-archer-play.glb",
+      "output": "assets/models/enemy-archer-play.glb.gz",
+      "sourceBytes": 4008908,
+      "bytes": 2766098,
+      "sha256": "bf91a9de5b797c81e771750153d8f3a68dbfeccbda66c35e208c061c8f4f9955"
+    },
+    {
+      "source": "assets/models/enemy-assassin-play.glb",
+      "output": "assets/models/enemy-assassin-play.glb.gz",
+      "sourceBytes": 4304984,
+      "bytes": 2975726,
+      "sha256": "8d5992e65653cc8c5758d0ab2d2ae3a982df043278cfcea8bcac3d40873e266e"
+    },
+    {
+      "source": "assets/models/enemy-bandit-play.glb",
+      "output": "assets/models/enemy-bandit-play.glb.gz",
+      "sourceBytes": 4377256,
+      "bytes": 3038290,
+      "sha256": "7ffdcdb9f15c2fd4a05ad2a01e807f6334bc9baa8d0ec2514c906987a03988d6"
+    },
+    {
+      "source": "assets/models/enemy-shieldman-play.glb",
+      "output": "assets/models/enemy-shieldman-play.glb.gz",
+      "sourceBytes": 4334880,
+      "bytes": 3012888,
+      "sha256": "61ba8d5ed74bbb93ac49419f83c3133a9806e0bd41d8628b9f894e775d079d4e"
+    },
+    {
+      "source": "assets/models/enemy-spearman-play.glb",
+      "output": "assets/models/enemy-spearman-play.glb.gz",
+      "sourceBytes": 4274340,
+      "bytes": 2963651,
+      "sha256": "794633d34c7e485d9a187665123004c2e60ac8fdbfd2c3671306374922b9a94c"
+    },
+    {
+      "source": "assets/models/enemy-swordmaster-play.glb",
+      "output": "assets/models/enemy-swordmaster-play.glb.gz",
+      "sourceBytes": 4109832,
+      "bytes": 2744485,
+      "sha256": "86f5c6d3689ee9cdf4f3901e1c939472d8c9116aa9deacde5e5df8310a46bdfe"
+    },
+    {
+      "source": "assets/models/hero-tripo-play.glb",
+      "output": "assets/models/hero-tripo-play.glb.gz",
+      "sourceBytes": 6546968,
+      "bytes": 3793777,
+      "sha256": "612c3a9a3b31a59888cfd5e182c2ee52c87d918aabb5b5c3c204fb4337972e0f"
+    },
+    {
+      "source": "assets/anims/mixamo.glb",
+      "output": "assets/anims/mixamo.glb.gz",
+      "sourceBytes": 3397500,
+      "bytes": 1584870,
+      "sha256": "a593f69131cbe0ace496c236825b8f6d916cbef8d6be031440e01d917c2c3a8e"
+    }
+  ],
+  "metricsDefinition": "RGBA RMSE/PSNR and 4096 regular-grid normal-angle samples against 1024px reference",
+  "disabledPacking": "RGBA AO packing disabled: Canvas2D alpha premultiplication changes data channels",
+  "omittedUnusedArm": [
+    "assets/ph/textures/brown_leather/arm_1k.jpg",
+    "assets/ph/textures/rough_linen/arm_1k.jpg"
+  ]
+}

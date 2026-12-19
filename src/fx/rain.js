@@ -63,7 +63,7 @@ void main() {
   vec3 V = toC / max(d, 1e-3);
   vec3 side = cross(normalize(axis), V);
   side /= max(length(side), 1e-3);
-  float px = 2.0 * d / (projectionMatrix[1][1] * uResolution.y);   // metres per pixel at this depth
+  float px = 2.0 * d / (projectionMatrix[1][1] * uSceneResolution.y);   // metres per scene pixel at this depth
   float w = uWidth * (0.8 + 0.4 * fract(iSeed.w * 7.13));
   float wd = max(w, px * 0.85);
   a *= w / wd;                                                    // keep coverage when widened to ~1 px

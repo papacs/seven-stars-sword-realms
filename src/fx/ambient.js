@@ -67,7 +67,7 @@ void main() {
   vec2 qr = vec2(q.x * cos(ang) - q.y * sin(ang), q.x * sin(ang) + q.y * cos(ang));
   vec2 stretch = uKind > 1.5 && uKind < 2.5 ? vec2(1.0, 0.55 + 0.45 * abs(sin(t * 3.0 + s.z * 9.0))) : vec2(1.0);
   // keep motes at least ~1.2 px so they never shimmer out
-  float px = 2.0 * max(-mv.z, 0.1) / (projectionMatrix[1][1] * uResolution.y);
+  float px = 2.0 * max(-mv.z, 0.1) / (projectionMatrix[1][1] * uSceneResolution.y);
   float sz = max(size, px * 1.2);
   vAlpha *= size / sz;
   mv.xy += qr * stretch * sz;

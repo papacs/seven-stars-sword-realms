@@ -8,50 +8,161 @@
 <meta name="description" content="扮演丘处机，在风雨牛家村救人、寻迹、迎战。基于开源《长风》的射雕同人可玩序章。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@400;600;900&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@400;600;900&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
   :root { --bg: #0c0d0b; --ink: #e8d3ad; --vermilion: #b8322a; color-scheme: dark; }
   html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
   canvas#c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; outline: none; }
   #hud { position: fixed; inset: 0; pointer-events: none; z-index: 1; font-family: 'Noto Serif SC', serif; color: var(--ink); }
-  /* loader: a single brush stroke sweeps across as the grassland is built */
-  #load { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; pointer-events: none;
-          background: radial-gradient(ellipse at 50% 48%, #1b1a15 0%, var(--bg) 70%); transition: opacity 1.3s ease; }
-  #load.done { opacity: 0; }
-  #load .wrap { display: grid; justify-items: center; gap: 22px; transform: translateY(-2vh); }
-  #load .title { font-family: 'Ma Shan Zheng', 'Noto Serif SC', serif; font-size: min(92px, 18vw); color: var(--ink); letter-spacing: 0.08em; line-height: 1;
-                 text-shadow: 0 0 24px rgba(232, 211, 173, 0.18); opacity: 0.92; }
-  #load .sub { font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 15px; letter-spacing: 0.32em; color: rgba(232,211,173,0.55); text-transform: uppercase; }
-  #load svg { width: min(360px, 70vw); height: 24px; overflow: visible; }
-  #load .stroke { fill: none; stroke: var(--ink); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 0.985;
-                  transition: stroke-dashoffset 0.5s cubic-bezier(.3,.7,.2,1); filter: url(#brush); opacity: 0.85; }
-  #load .track { fill: none; stroke: rgba(232,211,173,0.07); stroke-width: 2; }
-  #load .seal { width: 26px; height: 26px; border: 2px solid var(--vermilion); color: var(--vermilion); font-family: 'Ma Shan Zheng', serif;
-                font-size: 15px; display: grid; place-items: center; border-radius: 3px; opacity: 0.8; }
-  #load .label { font-size: 12px; letter-spacing: 0.3em; color: rgba(232,211,173,0.38); min-height: 1em; }
-  @media (prefers-reduced-motion: reduce) { #load .stroke { transition: none; } }
+  /* A self-contained first paint. No textures, font readiness or render loop required. */
+  #load {
+    --left:max(8.3vw,env(safe-area-inset-left)); --gold:#ecce91;
+    position:fixed; inset:0; z-index:5; overflow:hidden; pointer-events:none;
+    color:#c8d8cf; font:14px/1.7 'Noto Serif SC','Songti SC',SimSun,serif;
+    background:linear-gradient(95deg,#03121cf2,transparent 84%),
+      radial-gradient(ellipse at 73% 72%,#708884,#29434e 36%,#071822 74%);
+    transition:opacity 1.15s ease;
+  }
+  #load.done { opacity:0 }
+  #load .hills { position:absolute; inset:auto 0 0; width:100%; height:46% }
+  #load .seal { position:absolute; left:var(--left); top:max(7%,env(safe-area-inset-top)); display:flex; gap:16px; align-items:center; font-size:12px; letter-spacing:4px }
+  #load .seal b { writing-mode:vertical-rl; border:1px solid #cc8764; color:#df9876; padding:4px 6px 2px; transform:rotate(-3deg); font:19px/1 'Ma Shan Zheng',serif; letter-spacing:2px }
+  #load .wrap { position:absolute; left:var(--left); top:49%; transform:translateY(-50%); width:min(39vw,560px) }
+  #load .sub { font:11px/1.4 Georgia,serif; letter-spacing:4px; color:var(--gold) }
+  #load .title { margin:3.2vh 0 7vh -.06em; font:400 min(8vw,14vh,126px)/1.17 'Ma Shan Zheng',KaiTi,'STKaiti',serif;
+    white-space:nowrap; letter-spacing:.10em; color:#f5e7c6; text-shadow:0 3px 40px #d0ba7c26 }
+  #load .meter { display:flex; align-items:baseline; gap:12px; font-size:13px; letter-spacing:2px }
+  #load .meter::before { content:''; align-self:center; width:6px; height:6px; background:var(--gold); transform:rotate(45deg); box-shadow:0 0 9px #ffca68 }
+  #load .percent { margin-left:auto; font:17px Georgia,serif; color:var(--gold) }
+  #load .line { display:block; width:100%; height:18px; margin-top:6px }
+  #load .stroke { stroke:#efd096; stroke-width:2; stroke-linecap:round; stroke-dasharray:1; stroke-dashoffset:1; transition:stroke-dashoffset .45s ease-out }
+  #load .chart { position:absolute; width:min(41vw,59vh); right:6%; top:13%; color:#ebd099 }
+  #load .chart use { opacity:.28; transition:opacity .6s }
+  #load .chart .lit { opacity:1 }
+  #load .tips { position:absolute; left:var(--left); right:max(7%,env(safe-area-inset-right)); bottom:max(7%,env(safe-area-inset-bottom));
+    padding-top:15px; border-top:1px solid #c2bc8b38; display:grid; font-size:14px; letter-spacing:1.5px }
+  #load .tips div { grid-area:1/1; opacity:0 }
+  #load .tips div:first-child { opacity:1 }
+  #load .tips b { color:var(--gold); margin-right:20px; font-weight:400; letter-spacing:4px }
+  #load button { display:none }
+  #load.failed .meter { overflow-wrap:anywhere; max-height:28vh; overflow:auto; pointer-events:auto; color:#f1c4af; letter-spacing:0 }
+  #load.failed :is(.percent,.line,.tips), #load.failed .meter::before { display:none }
+  #load.failed button { display:block; pointer-events:auto; cursor:pointer; margin-top:15px; font:inherit; color:var(--gold); background:#0b2027; border:1px solid #c6aa75; padding:8px 22px }
+  @media (max-width:940px), (max-height:520px) {
+    #load { --left:max(6vw,env(safe-area-inset-left)) }
+    #load .wrap { width:45vw }
+    #load .sub { font-size:9px; letter-spacing:3px }
+    #load .tips { font-size:12px; letter-spacing:1px }
+  }
+  @media (max-height:520px) {
+    #load .seal { top:max(5%,env(safe-area-inset-top)); font-size:10px }
+    #load .seal b { font-size:14px }
+    #load .chart { width:min(40vw,58vh); top:9%; right:10% }
+    #load .title { margin:2vh 0 5vh; font-size:min(8.5vw,15vh) }
+    #load .tips { padding-top:8px; bottom:max(5%,env(safe-area-inset-bottom)) }
+  }
+  @media (orientation:portrait), (max-width:540px) {
+    #load .wrap { width:86vw; top:53% }
+    #load .title { font-size:min(16vw,10.5vh); margin:2vh 0 6vh }
+    #load .chart { width:82vw; right:-19%; top:4%; opacity:.48 }
+    #load .tips b { display:block; margin:0 0 7px }
+    #load .tips { min-height:6em; font-size:13px }
+  }
+  @media (max-height:360px), (max-width:540px) and (max-height:440px) {
+    #load .seal, #load .sub { display:none }
+    #load .wrap { top:37% }
+    #load .tips { min-height:0; font-size:11px }
+    #load .tips b { display:inline }
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    #load .chart .next, #load .meter::before { animation:load-pulse 1.5s ease-in-out alternate infinite }
+    #load .tips div { animation:load-tip 24s linear infinite }
+    #load .tips div:nth-child(2) { animation-delay:-16s }
+    #load .tips div:nth-child(3) { animation-delay:-8s }
+    @keyframes load-pulse { from { opacity:.3 } to { opacity:1 } }
+    @keyframes load-tip { 0%,30% { opacity:1 } 33.33%,97% { opacity:0 } 100% { opacity:1 } }
+  }
+  @media (prefers-reduced-motion:reduce) { #load,#load * { transition:none!important } }
 </style>
 </head>
 <body>
 <canvas id="c" tabindex="0"></canvas>
 <div id="hud"></div>
-<div id="load" aria-hidden="true"><div class="wrap">
-  <div class="title">射雕</div>
-  <div class="sub">风雨牛家村 · 三维可玩序章</div>
-  <svg viewBox="0 0 360 24">
-    <defs><filter id="brush" x="-5%" y="-80%" width="110%" height="260%"><feTurbulence type="fractalNoise" baseFrequency="0.9 0.25" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="3.2"/></filter></defs>
-    <path class="track" d="M6 12 C 90 9, 250 15, 354 11"/>
-    <path id="stroke" class="stroke" pathLength="1" d="M6 12 C 90 9, 250 15, 354 11"/>
+<div id="load">
+  <svg class="hills" aria-hidden="true" viewBox="0 0 1440 380" preserveAspectRatio="none">
+    <defs>
+      <linearGradient id="load-mist" x2="0" y2="1"><stop stop-color="#77908a" stop-opacity=".28"/><stop offset="1" stop-color="#152d35" stop-opacity="0"/></linearGradient>
+      <linearGradient id="load-near" x2="0" y2="1"><stop stop-color="#142e35"/><stop offset="1" stop-color="#03111a"/></linearGradient>
+      <linearGradient id="load-ink"><stop stop-color="#051720" stop-opacity=".85"/><stop offset=".65" stop-color="#051720" stop-opacity="0"/></linearGradient>
+    </defs>
+    <path fill="#28444b" opacity=".65" d="M0 132l143-51 47 16 59-12 65 36 135-44 25 9 55-27 45 23 51-10 136 71 160-64 75 31 67-15 42 21 138-61 25 5 55-46 117 32v334H0Z"/>
+    <path fill="url(#load-mist)" d="M0 166Q520 92 960 137T1440 104V310H0Z"/>
+    <path fill="#162e38" opacity=".82" d="M0 27l106 33 40-6 53 48 54 8 36 37 66 9 73-13 84 28 31 1 45 26 62-16 44 7 120-38 51 12 34-14 92 30 110-37 27 6 93-46 50 11 78-38 91 7v298H0Z"/>
+    <path fill="url(#load-mist)" d="M0 190Q410 136 764 197T1440 134V300H0Z"/>
+    <g transform="translate(1230 179)" fill="#132d34">
+      <path d="M-59 -2H50V5H-52L-79 19H-91ZM-37 0V-41h4V0Zm17 0V-41h3V0Zm38 0V-41h3V0Zm16 0V-41h4V0Z"/>
+      <path d="M-55-54Q-45-43-23-53Q-2-63 0-83Q3-63 24-53Q45-43 55-54Q47-39 29-39H-29Q-47-39-55-54Z"/>
+      <path d="M-40-14V-9H40V-14ZM-50-43V-40H50V-43Z"/>
+      <path stroke="#f6c98a" stroke-width="3" d="M-29-33v8M29-33v8"/>
+    </g>
+    <path fill="url(#load-near)" d="M0 103l117 27 45 25 65-6 118 54 84-10 120 55 83-2 64 18 97-4 115-37 75 21 76-17 68-43 76 8 58-41 50 2 61-52 68-19v298H0Z"/>
+    <path fill="url(#load-ink)" d="M0 0H1440V380H0Z"/>
   </svg>
-  <div class="label" id="loadLabel"></div>
-  <div class="seal">剑</div>
-</div></div>
+  <div class="seal"><b>射雕</b>同人演武</div>
+  <svg class="chart" aria-hidden="true" viewBox="0 0 500 500" fill="none" stroke="#dac59570">
+    <defs>
+      <radialGradient id="load-halo"><stop stop-color="#ffdd8b" stop-opacity=".6"/><stop offset="1" stop-color="#ffdd8b" stop-opacity="0"/></radialGradient>
+      <g id="load-star"><circle r="30" fill="url(#load-halo)" stroke="none"/><circle r="11"/>
+        <path d="M-14 0L-2 -2 0 -18 2 -2 14 0 2 2 0 18 -2 2Z" fill="#fff0c5"/><circle r="4" fill="#fff7d6"/></g>
+    </defs>
+    <circle cx="250" cy="250" r="207"/><circle cx="250" cy="250" r="211" opacity=".55"/>
+    <circle cx="250" cy="250" r="190" stroke-dasharray="1 12"/><circle cx="250" cy="250" r="203" pathLength="72" stroke-width="7" stroke-dasharray=".055 .945"/>
+    <path d="M43 250h45m324 0h45M250 43v45m0 324v45M115 140l130 25 114 105-102 99" opacity=".6"/>
+    <path d="M115 140l65 45 65-20 55 72 59 33-25 71-77 28" stroke="currentColor"/>
+    <use href="#load-star" x="115" y="140"/><use href="#load-star" x="180" y="185"/><use href="#load-star" x="245" y="165"/>
+    <use href="#load-star" x="300" y="237"/><use href="#load-star" x="359" y="270"/><use href="#load-star" x="334" y="341"/><use href="#load-star" x="257" y="369"/>
+    <text x="250" y="25" fill="currentColor" stroke="none" text-anchor="middle" letter-spacing="6">北斗</text>
+  </svg>
+  <div class="wrap">
+    <div class="sub">SEVEN STARS · SWORD REALMS</div>
+    <div class="title">七星剑境</div>
+    <div class="meter"><span id="loadLabel" role="status">正在准备江湖</span><span class="percent">0%</span></div>
+    <svg class="line" viewBox="0 0 360 18" preserveAspectRatio="none" fill="none" role="progressbar" aria-label="场景加载" aria-valuenow="0">
+      <path stroke="#decb974f" d="M2 9H358"/>
+      <path id="stroke" class="stroke" pathLength="1" d="M2 9H358"/>
+    </svg>
+    <button type="button" onclick="location.reload()">重新载入</button>
+  </div>
+  <div class="tips"></div>
+</div>
 <script>
-  window.__load = function (p, label) {
-    var e = document.getElementById('stroke'); if (!e) return;
-    e.style.strokeDashoffset = String(1 - Math.max(0.015, Math.min(1, p)));
-    if (label !== undefined) { var l = document.getElementById('loadLabel'); if (l) l.textContent = label; }
-  };
+  (() => {
+    const mode = new URLSearchParams(location.search).get('touch');
+    const touch = mode === '1' || (mode !== '0' && matchMedia('(pointer: coarse)').matches);
+    let easy = true;
+    try { easy = JSON.parse(localStorage.getItem(touch ? 'wx.touch-controls.v1' : 'wx.pc-controls.v1'))?.easyCombat !== false; } catch {}
+    const attack = touch ? '「斩」' : '左键或 J';
+    const tips = [
+      ['出剑', easy ? `遇敌长按${attack}自动追击连剑，松手停止追击。` : `连按${attack}出剑，长按蓄力，松手重斩。`],
+      ['闪避', touch ? '红招无法招架。按住「斩」或「格」时，滑到「闪」就能躲招。' : '红招无法招架。用 WASD 选方向，按空格闪避。'],
+      ['剑境', easy ? '同一套连招命中两剑后，若真气已满且近处有敌人，自动接剑境。' : `真气满时，${touch ? '点「气」' : '按 E'}释放剑境。集齐七星可触发北斗合一。`],
+    ];
+    document.querySelector('#load .tips').innerHTML = tips.map(([title, tip]) => `<div><b>${title}</b>${tip}</div>`).join('');
+    window.__load = (p, label) => {
+      const stroke = document.getElementById('stroke'); if (!stroke) return;
+      p = Math.max(0, Math.min(1, p));
+      const percent = Math.floor(p * 100);
+      stroke.style.strokeDashoffset = String(1 - Math.max(.015, p));
+      stroke.parentElement.setAttribute('aria-valuenow', percent);
+      document.querySelector('#load .percent').textContent = percent + '%';
+      if (label !== undefined) document.getElementById('loadLabel').textContent = label || (p === 1 ? '准备就绪' : p < .1 ? '正在准备江湖' : '正在布置场景');
+      const lit = [.05,.28,.44,.66,.8,.96,1].filter(at => p >= at).length;
+      document.querySelectorAll('#load .chart use').forEach((star, i) => {
+        star.classList.toggle('lit', i < lit);
+        star.classList.toggle('next', i === lit);
+      });
+    };
+  })();
 </script>
 <script type="module" src="/src/main.js"></script>
 </body>

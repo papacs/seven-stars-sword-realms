@@ -21,6 +21,15 @@ varying vec2 vUv;
 void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
 `;
 
+// Compile the actual HDR passes during construction without drawing or touching history.
+export function preparePasses(renderer, materials) {
+  const previous = fsMesh.material;
+  try {
+    fsMesh.material = materials;
+    renderer.compile(fsMesh, fsCam);
+  } finally { fsMesh.material = previous; }
+}
+
 /** Render `material` over the full target. `rt` null → canvas. */
 export function fsPass(renderer, material, rt) {
   fsMesh.material = material;

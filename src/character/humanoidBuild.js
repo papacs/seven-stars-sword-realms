@@ -6,7 +6,7 @@
 //   build (body params), stats (triangles per material), ms (build time)
 // }
 import * as THREE from 'three';
-import { buildBody, bodyBuild, skinMesh, BONE_INDEX, BONE_NAMES } from './humanoid.js';
+import { buildBody, bodyBuild, makeBindRig, skinMesh, BONE_INDEX, BONE_NAMES } from './humanoid.js';
 import { Assembly } from './humanoidAssembly.js';
 import { RigSpec } from './humanoidRig.js';
 import { recipe } from './outfitsRecipes.js';
@@ -20,32 +20,35 @@ import { MESH_LOD } from './humanoidSdf.js';
 const BANDIT_BODIES = 3;
 
 /** lod 0 = full detail; lod 1 = the distant version (same rig, ~28% of the triangles). */
-export function buildCharacterData(kind = 'hero', seed = 1, lod = 0) {
+export function buildCharacterData(kind = 'hero', seed = 1, lod = 0, equipmentOnly = false) {
   const prevLod = MESH_LOD.tris;
   MESH_LOD.tris = lod ? 0.28 : 1;
-  try { return buildCharacterDataAt(kind, seed); } finally { MESH_LOD.tris = prevLod; }
+  try { return buildCharacterDataAt(kind, seed, equipmentOnly); } finally { MESH_LOD.tris = prevLod; }
 }
 
-function buildCharacterDataAt(kind, seed) {
+function buildCharacterDataAt(kind, seed, equipmentOnly) {
   const t0 = performance.now();
   const rng = mulberry32(9173 + seed * 7919 + kind.length * 131);
   const bodyRng = kind === 'bandit' ? mulberry32(4441 + (seed % BANDIT_BODIES) * 1013) : mulberry32(4441 + kind.length * 17);
   const b = bodyBuild(kind, bodyRng);
   const rec = recipe(kind, rng);
-  const body = buildBody({ kind, build: b, handPoses: rec.hands, faceSeed: bodyRng(), skin: rec.skin });
   const s = b.scale;
+  // Authored models supply their own body and garments. Build the same bind pose and
+  // equipment without polygonising a hidden body or simulating its cloth every frame.
+  const body = equipmentOnly ? null : buildBody({ kind, build: b, handPoses: rec.hands, faceSeed: bodyRng(), skin: rec.skin });
+  const bind = body?.bind ?? makeBindRig(s);
   const rig = new RigSpec();
   const asm = new Assembly();
-  const ctx = { kind, seed, rng, b, s, bind: body.bind, J: body.bind.J, prims: body.prims, weightsAt: body.weightsAt, rig, asm };
 
   // --- skin: visible body parts, head, hands
-  const W = (x, y, z) => body.weightsAt(x, y, z);
-  for (const part of [body.body, body.head, body.hands.L, body.hands.R]) {
-    if (!part.positions.length) continue;
-    skinMesh(part, W, { passes: 2 });
-    part.extra.skinIndex = { size: 4, array: part.skin.index };
-    part.extra.skinWeight = { size: 4, array: part.skin.weight };
-    asm.add('skin', part, { cloth: [1, 0, 1, 1], uvScale: 8 });
+  if (body) {
+    for (const part of [body.body, body.head, body.hands.L, body.hands.R]) {
+      if (!part.positions.length) continue;
+      skinMesh(part, body.weightsAt, { passes: 2 });
+      part.extra.skinIndex = { size: 4, array: part.skin.index };
+      part.extra.skinWeight = { size: 4, array: part.skin.weight };
+      asm.add('skin', part, { cloth: [1, 0, 1, 1], uvScale: 8 });
+    }
   }
 
   // --- weapon (a rigid extra bone re-parented between the hand and the scabbard at runtime)
@@ -60,7 +63,7 @@ function buildCharacterDataAt(kind, seed) {
   }
   // scabbard (mount-local → bind: mount bones have identity bind rotation)
   const mount = wp.sheath?.mount ?? 'sheath';
-  const mountM = new THREE.Matrix4().makeTranslation(body.bind.J[mount].x, body.bind.J[mount].y, body.bind.J[mount].z);
+  const mountM = new THREE.Matrix4().makeTranslation(bind.J[mount].x, bind.J[mount].y, bind.J[mount].z);
   const frame = wp.sheath?.frame ?? new THREE.Matrix4();
   for (const [mat, mesh] of wp.sheath?.parts ?? []) {
     xform(mesh, frame); xform(mesh, mountM);
@@ -90,11 +93,11 @@ function buildCharacterDataAt(kind, seed) {
   }
 
   // --- garments, hair, headwear
-  rec.dress(ctx);
+  if (body) rec.dress({ kind, seed, rng, b, s, bind, J: bind.J, prims: body.prims, weightsAt: body.weightsAt, rig, asm });
 
   const packed = asm.pack();
   const inv = new Float32Array(16 * BONE_NAMES.length);
-  body.bind.inverses.forEach((m, i) => inv.set(m.elements, i * 16));
+  bind.inverses.forEach((m, i) => inv.set(m.elements, i * 16));
   return {
     kind, seed, scale: s, build: b, packed, rig: rig.toJSON(), bindInverses: inv,
     weapon: { bone: wBone, base: wp.base, tip: wp.tip, mount, sheathFrame: frame.toArray(), tassel: tasselName, type: wp.type, twoHandGap: wp.twoHandGap ?? 0.105 },

@@ -2,8 +2,8 @@
 //
 // States: loco · draw · sheathe · attack · charge · dodge · block · parry · react · special · dead · victory
 //  - camera-relative movement with acceleration and turn rate; walk 1.6 / run 5.2 / light-foot sprint 8.5 m/s
-//  - light combo attack1→2→3→4 with a 0.4 s input buffer and CLIPS combo windows; LMB hold → heavy charge (leap
-//    cleave); sprint/dodge + LMB → thrust; E → sword-qi special when focus is full
+//  - light combo attack1→2→3→4 with a 0.4 s input buffer and CLIPS combo windows; hold for assisted
+//    pursuit or a classic heavy charge; sprint/dodge + LMB → thrust; E → sword-qi special at full focus
 //  - dodge with i-frames (meta.iframes), cancels after meta.cancel; block (RMB hold) and perfect parry (RMB pressed
 //    ≤ 150 ms before impact); hit reactions, guard break, death; draw/sheathe (attacking while sheathed draws first)
 // Displacement for attacks/dodges/reactions is gameplay-driven from meta.lunge (target-aware magnetism), so combat
@@ -17,7 +17,8 @@ export const PLAYER = {
   hp: 120, posture: 100, focusMax: 100,
   walk: 1.6, run: 5.2, combatRun: 4.4, sprint: 8.5,
   accel: 11, decel: 14, turnRate: 13, lockTurnRate: 10,
-  holdHeavy: 0.24,         // LMB held this long → heavy charge
+  holdHeavy: 0.24,         // held attack starts assistance or a heavy charge
+  assistRange: 14, assistReach: 2.8,
   buffer: 0.42,            // input buffer (sim s)
   parryWindow: 0.15,       // RMB press within this before impact = perfect parry
   counterWindow: 1.6,     // a confirmed melee hit must land within this many sim seconds
@@ -42,9 +43,9 @@ export class Player extends Actor {
     this.clock = 0;
     this.buf = { light: -9, heavy: -9, dodge: -9, special: -9, thrust: -9 };
     this.lightArmed = false;
+    this.autoTarget = null;
     this.blockPressT = -9;
     this.blocking = false;
-    this.iframes = false;
     this.focus = 0;
     this.sprinting = false;
     this.moveDir = new THREE.Vector3();
@@ -96,24 +97,74 @@ export class Player extends Actor {
   }
 
   // ------------------------------------------------------------------------------------------------------------
+  get autoChain() { return this.autoTarget !== null && this.distTo(this.autoTarget) <= PLAYER.assistRange; }
+  get autoInReach() { return this.autoTarget !== null && this.distTo(this.autoTarget) <= PLAYER.assistReach; }
+
+  // Leave manual lock and a nearby counter target in control. Otherwise favour the nearest visible
+  // enemy, keeping the current one when two opponents are almost the same distance away.
+  _assistTarget() {
+    let best = null, score = Infinity;
+    for (const e of this.game.enemies) {
+      if (!e.active || !e.alive || e.hidden) continue;
+      const d = this.distTo(e);
+      if (e === this.lock && d <= PLAYER.assistRange) return e;
+      const cost = e === this.riposteTarget && this.counterRemaining > 0 && d <= PLAYER.magnet
+        ? -1 : d - (e === this.autoTarget ? .35 : 0);
+      if (cost < score) { score = cost; best = e; }
+    }
+    return best;
+  }
+
+  _lightHold(b, ctl) {
+    if (!this.lightArmed && !this.autoTarget) return;
+    // A manual interruption ends this hold. A fresh press is required to resume assistance.
+    const interrupted = !ctl || (this.game.easyCombat &&
+      (b.block.down || b.dodge.pressed || b.heavy.down || b.heavy.pressed || b.special.pressed || b.draw.pressed));
+    if (interrupted || !b.light.down) {
+      if (interrupted && this.autoTarget) this.consume('light');
+      this.autoTarget = null; this.lightArmed = false;
+      return;
+    }
+    // Start closing the gap on press instead of committing to a swing in empty space.
+    // A quick release still cuts. Keep sprint attacks, return thrusts and manual steering immediate.
+    const held = b.light.held >= PLAYER.holdHeavy;
+    const opening = this.game.easyCombat && b.light.pressed && this.state === 'loco' && this.drawn &&
+      this.moveMag <= .05 && !this.counterRemaining && this.clock - this.lastDodgeEnd >= .35 && this.vel.lengthSq() < 6.5 ** 2;
+    if (!this.autoTarget && !held && !opening) return;
+    const target = this.game.easyCombat ? this._assistTarget() : null;
+    if (!this.autoTarget && !target && !held) return;
+    if (this.autoTarget && (!target || held)) this.consume('light');
+    // Keep watching the next opponent even if the first kill left them outside pursuit range.
+    this.autoTarget = target;
+    if (target) {
+      if (this.autoChain && !this.autoInReach && this.moveMag <= .05 && (this.state === 'loco' || this.state === 'attack')) {
+        this.moveDir.subVectors(target.pos, this.pos).setY(0).normalize();
+        this.moveMag = 1;
+      }
+    } else if (this.lightArmed) {
+      // Classic controls or an empty training area. Losing a target mid-chain never arms a heavy.
+      this.buf.heavy = this.clock; this.heavyHold = true; this.manualHeavy = false;
+    }
+    this.lightArmed = false;
+  }
+
+  _heavyHeld(b) { return b.heavy.down || (!this.manualHeavy && b.light.down); }
+
   /** Read input, run the state machine, set velocity / facing / locomotion. */
   think(dt, input) {
     this.clock += dt;
     const b = input.b;
     const ctl = this.controlEnabled && this.state !== 'dead' && this.state !== 'victory';
     if (ctl) {
-      // A press cuts immediately; a sustained hold queues a heavy at the next combo window.
-      if (b.light.pressed) { this.lightArmed = true; this.buf.light = this.clock; }
-      if (this.lightArmed) {
-        if (!b.light.down) { this.lightArmed = false; }
-        else if (b.light.held >= PLAYER.holdHeavy) { this.lightArmed = false; this.buf.heavy = this.clock; this.heavyHold = true; }
-      }
-      if (b.heavy.pressed) { this.buf.heavy = this.clock; this.heavyHold = b.heavy.down; }
+      // Real attack presses remain buffered independently of assisted follow-ups.
+      if (b.light.pressed) { this.lightArmed = !this.autoTarget; this.buf.light = this.clock; }
+      if (b.heavy.pressed) { this.buf.heavy = this.clock; this.heavyHold = b.heavy.down; this.manualHeavy = !!this.game.easyCombat; }
       if (b.dodge.pressed) this.buf.dodge = this.clock;
       if (b.special.pressed) this.buf.special = this.clock;
       if (b.block.pressed) this.blockPressT = this.clock;
     }
     this._readMove(input);
+    this._lightHold(b, ctl);
     this.sprinting = false;
     switch (this.state) {
       case 'loco': this._loco(dt, input); break;
@@ -129,7 +180,6 @@ export class Player extends Actor {
       case 'dead': this._brake(dt); this._endAt(null); break;
       case 'victory': this._brake(dt); this._victory(dt); break;
     }
-    this.iframes = this.state === 'dodge' && this._inIframes();
     const turn = this.turnRate(dt);
     const sp = Math.hypot(this.vel.x, this.vel.z);
     this.setLocomotion(sp, this.vel.x, this.vel.z, this.drawn, turn);
@@ -140,7 +190,8 @@ export class Player extends Actor {
 
   clearQueuedInput() {
     for (const action in this.buf) this.buf[action] = -9;
-    this.lightArmed = this.heavyHold = false;
+    this.lightArmed = this.heavyHold = this.manualHeavy = false;
+    this.autoTarget = null;
     this.after = null; this.blockPressT = -9;
     // A charge has not been released yet: losing its held input must not fire it on resume.
     // Committed swings and the earned counter opportunity keep their current progress.
@@ -193,8 +244,9 @@ export class Player extends Actor {
   /** Start whatever the buffered input asks for. Returns true if an action started. */
   _tryActions(input, fromLoco) {
     const b = input.b;
+    const light = this.autoTarget ? this.autoInReach : this.want('light');
     if (this.want('dodge', 0.25)) { this.consume('dodge'); this.startDodge(); return true; }
-    if (this.drawn && this.want('light')) { const ex = this.executableTarget(); if (ex) { this.consume('light'); this.startExecute(ex); return true; } }
+    if (this.drawn && light) { const ex = this.executableTarget(); if (ex) { this.consume('light'); this.startExecute(ex); return true; } }
     if (this.want('special', 0.3) && this.focus >= PLAYER.focusMax) {
       this.consume('special');
       if (!this.drawn) return this.startDraw('special'), true;
@@ -203,11 +255,11 @@ export class Player extends Actor {
     if (this.want('heavy')) {
       this.consume('heavy');
       if (!this.drawn) return this.startDraw(this.heavyHold ? 'charge' : 'heavy'), true;
-      if (this.heavyHold && (b.light.down || b.heavy.down)) this.startCharge();
+      if (this.heavyHold && this._heavyHeld(b)) this.startCharge();
       else this.startHeavy(0);
       return true;
     }
-    if (this.want('light')) {
+    if (light) {
       this.consume('light');
       if (!this.drawn) { this.startDraw('light'); return true; }
       const dashAttack = (fromLoco && Math.hypot(this.vel.x, this.vel.z) > 6.5) || this.clock - this.lastDodgeEnd < 0.35;
@@ -252,16 +304,16 @@ export class Player extends Actor {
     const u = this.clipU;
     if (this.state === 'draw' && !this.drawn && u >= 0.42) this.setDrawn(true);
     if (this.state === 'sheathe' && this.drawn && u >= 0.68) this.setDrawn(false);
+    if (this.want('dodge', 0.2) && u > 0.3) { this.consume('dodge'); if (this.state === 'draw') this.setDrawn(true); return this.startDodge(); }
     if (this.state === 'draw' && this.after && u >= 0.62) {
       const a = this.after; this.after = null;
       if (!this.drawn) this.setDrawn(true);
       if (a === 'light') return this.startAttack(PLAYER.combo[0]);
       if (a === 'heavy') return this.startHeavy(0);
-      if (a === 'charge') return (input.b.light.down || input.b.heavy.down) ? this.startCharge() : this.startHeavy(0);
+      if (a === 'charge') return this._heavyHeld(input.b) ? this.startCharge() : this.startHeavy(0);
       if (a === 'special') return this.startSpecial();
       if (a === 'block') return input.b.block.down ? this.startBlock() : this._toLoco();
     }
-    if (this.want('dodge', 0.2) && u > 0.3) { this.consume('dodge'); if (this.state === 'draw') this.setDrawn(true); return this.startDodge(); }
     this._endAt('loco');
   }
   _toLoco() { this.state = 'loco'; this.stopAction(0.18); this.strike = null; }
@@ -289,12 +341,18 @@ export class Player extends Actor {
   startAttack(name, { speed = 1, dmgMul = 1 } = {}) {
     const m = meta(name);
     if (!m) return this._toLoco();
-    const target = this.pickTarget();
+    const target = this.autoInReach ? this.autoTarget : this.pickTarget();
+    // Count distinct cuts within one string. A missed middle swing earns nothing but doesn't
+    // erase the first hit. Restarting the string, blocking or dodging resets the count.
+    const previousHit = this.state === 'attack' && name !== PLAYER.combo[0] &&
+      !!(this.strike?.landed || this.strike?.previousHit);
     this.attackTarget = target;
+    let turnBack = false;
     if (target) {
-      // snap most of the turn immediately (readable), finish it during the startup
-      const want = yawOf(target.pos.x - this.pos.x, target.pos.z - this.pos.z);
-      this.yaw = stepAngle(this.yaw, want, 1.2);
+      // A dodge can leave the attacker behind us. Travel towards them while finishing the turn.
+      const turn = this.angleTo(target);
+      turnBack = Math.abs(turn) > Math.PI / 2;
+      this.yaw += clamp(turn, -1.2, 1.2);
     } else if (this.moveMag > 0.3) {
       this.yaw = stepAngle(this.yaw, yawOf(this.moveDir.x, this.moveDir.z), 1.4);
     }
@@ -310,9 +368,12 @@ export class Player extends Actor {
       const gap = PLAYER.gap + (m.type === 'thrust' ? 0.35 : 0);
       if (d < 6) lunge = clamp(d - gap, 0, Math.max(lunge * 1.8, 2.2));
     }
-    this.startLunge(this.forward(_fwd), lunge, 0, hw[0] + 0.03, target?.pos ?? null, 1.15);
+    const dir = turnBack ? _fwd.subVectors(target.pos, this.pos) : this.forward(_fwd);
+    this.startLunge(dir, lunge, 0, hw[0] + 0.03, target?.pos ?? null, 1.15, turnBack);
     this.vel.multiplyScalar(0.3);
     this._makeStrike(name, m, dmgMul);
+    this.strike.turnBack = turnBack;
+    this.strike.previousHit = previousHit;
     bus.emit('player:attack', { clip: name, heavy: m.type === 'heavy' });
   }
 
@@ -353,7 +414,7 @@ export class Player extends Actor {
       this.chargeReadyFx = true;
       this.game.combat?.chargeReady(this);
     }
-    const held = input.b.light.down || input.b.heavy.down;
+    const held = this._heavyHeld(input.b);
     if (this.want('dodge', 0.2)) { this.consume('dodge'); this.startDodge(); }
     else if (!held || this.chargeT > 1.6) this.startHeavy(clamp((this.chargeT - 0.15) / 0.6, 0, 1));
   }
@@ -380,12 +441,10 @@ export class Player extends Actor {
     if (!m) return this._toLoco();
     const hw = m.hit?.[0] ?? [m.duration * 0.3, m.duration * 0.45];
     const tgt = this.attackTarget;
-    // Once recovery opens, defensive input wins over a queued follow-up attack.
-    if (this.clipT >= (m.cancel ?? m.duration) && this.want('dodge', 0.3)) {
-      this.consume('dodge'); return this.startDodge();
-    }
     // track the target during the startup (committed once the blade is live)
-    if (tgt?.alive && this.clipT < hw[0]) this.faceTowards(tgt.pos.x, tgt.pos.z, 9, dt);
+    if (tgt?.alive && tgt.active && !tgt.hidden && this.clipT < hw[0]) {
+      this.faceTowards(tgt.pos.x, tgt.pos.z, this.strike?.turnBack ? 18 : 9, dt);
+    }
     // heavy leap
     if (this.leap && (this.clip === 'heavy' || this.clipMeta?.leap)) {
       const L = this.leap;
@@ -395,12 +454,25 @@ export class Player extends Actor {
     }
     // combo chaining (buffered presses, CLIPS combo window)
     const c = m.combo;
-    if (this.want('light') && this.clipT >= (c?.[0] ?? m.cancel ?? 0)) {
+    const cancel = m.cancel ?? m.duration;
+    if (this.want('dodge', 0.3)) {
+      if (this.clipT >= cancel) { this.consume('dodge'); return this.startDodge(); }
+      // Chains open slightly before defensive cancels. Keep the dodge queued across that gap.
+      if (c && this.clipT >= c[0]) return;
+    }
+    // No synthetic presses in the input buffer: release can still stop the next cut or cast.
+    const ready = this.autoInReach;
+    // Knockback can carry a connected enemy beyond melee reach before the cancel window.
+    // Stay within the shortest sword art's radius, and never spend focus on an empty arena.
+    const cast = this.autoTarget && this.focus >= PLAYER.focusMax && this.strike?.previousHit &&
+      this.strike.landed && this.distTo(this.autoTarget) <= 4.5;
+    const light = !cast && (this.want('light') || ready);
+    if (light && this.clipT >= (c?.[0] ?? m.cancel ?? 0)) {
       const ex = this.executableTarget();
       if (ex) { this.consume('light'); return this.startExecute(ex); }
     }
     if (c && this.clipT >= c[0] && this.clipT <= c[1] + 0.08) {
-      if (this.want('light')) {
+      if (light) {
         this.consume('light');
         const chained = PLAYER.chain[this.clip];
         if (chained) return this.startAttack(chained);
@@ -410,15 +482,19 @@ export class Player extends Actor {
         if (i >= 0 && i < PLAYER.combo.length - 1) return this.startAttack(next);
         if (this.clip === 'thrust') return this.startAttack('attack3');
       }
-      if (this.want('heavy')) { this.consume('heavy'); return this.heavyHold && (input.b.light.down || input.b.heavy.down) ? this.startCharge() : this.startHeavy(0.3); }
+      if (this.want('heavy')) { this.consume('heavy'); return this.heavyHold && this._heavyHeld(input.b) ? this.startCharge() : this.startHeavy(0.3); }
     }
     // cancels
-    const cancel = m.cancel ?? m.duration;
     if (this.clipT >= cancel) {
-      if (this.want('dodge', 0.3)) { this.consume('dodge'); return this.startDodge(); }
       if (input.b.block.down) return this.startBlock();
-      if (this.want('special', 0.3) && this.focus >= PLAYER.focusMax) { this.consume('special'); return this.startSpecial(); }
-      if ((!c || this.clipT > c[1]) && this.want('light')) { this.consume('light'); return this.startAttack(PLAYER.combo[0]); }
+      if (cast || (this.want('special', 0.3) && this.focus >= PLAYER.focusMax)) {
+        this.consume('special'); return this.startSpecial(cast ? this.autoTarget : undefined);
+      }
+      if (this.want('heavy')) {
+        this.consume('heavy');
+        return this.heavyHold && this._heavyHeld(input.b) ? this.startCharge() : this.startHeavy(0);
+      }
+      if ((!c || this.clipT > c[1]) && light) { this.consume('light'); return this.startAttack(PLAYER.combo[0]); }
       if (this.moveMag > 0.4 && this.clipT >= cancel + 0.12) { this._toLoco(); return; }
     } else if (this.clipT < hw[0] - 0.06 && this.want('dodge', 0.12) && this.clipT < 0.1) {
       // very early startup can still be dodge-cancelled (feint)
@@ -428,10 +504,9 @@ export class Player extends Actor {
   }
 
   // special: sword-qi wave -------------------------------------------------------------------------------------
-  startSpecial() {
+  startSpecial(target = this.autoInReach ? this.autoTarget : this.pickTarget(14)) {
     this.focus = 0;
     bus.emit('player:focus', { value: 0, max: PLAYER.focusMax });
-    const target = this.pickTarget(14);
     if (target) this.yaw = yawOf(target.pos.x - this.pos.x, target.pos.z - this.pos.z);
     this.attackTarget = target;
     this.state = 'special';
@@ -499,7 +574,9 @@ export class Player extends Actor {
 
   // dodge -----------------------------------------------------------------------------------------------------
   startDodge() {
+    this.autoTarget = null;
     this.consume('light'); this.consume('heavy'); this.lightArmed = false;
+    this.after = null;
     this.perfectEvade = false;
     let dir = _v.copy(this.moveDir);
     const hasDir = this.moveMag > 0.25;
@@ -519,7 +596,7 @@ export class Player extends Actor {
     this.state = 'dodge';
     this.play(clip, { fade: 0.05 });
     const iw = m?.iframes ?? [0.03, 0.32];
-    this.startLunge(dir, PLAYER.dodgeDist[clip] ?? 3, 0, iw[1] + 0.1);
+    this.startLunge(dir, PLAYER.dodgeDist[clip] ?? 3, 0, iw[1] + 0.1, null, 0.95, true);
     this.dodgeClip = clip;
     this.vel.multiplyScalar(0.2);
     this.strike = null;
@@ -527,7 +604,9 @@ export class Player extends Actor {
     bus.emit('player:dodge', { dir: { x: dir.x, z: dir.z }, clip });
     this.game.combat?.dodgeFx(this, dir);
   }
-  _inIframes() {
+  // Collision tests run after integrate() advances the clip clock for this frame.
+  get iframes() {
+    if (this.state !== 'dodge') return false;
     const iw = this.clipMeta?.iframes ?? [0.03, 0.32];
     return this.clipT >= iw[0] && this.clipT <= iw[1];
   }
@@ -536,10 +615,21 @@ export class Player extends Actor {
     const m = this.clipMeta;
     const cancel = m?.cancel ?? 0.4;
     if (this.clipT >= cancel) {
-      if (this.want('light', 0.3)) { this.consume('light'); this.lastDodgeEnd = this.clock; return this.startAttack('thrust'); }
       if (this.want('dodge', 0.2)) { this.consume('dodge'); return this.startDodge(); }
-      if (this.want('heavy', 0.3)) { this.consume('heavy'); return this.startHeavy(0); }
-      if (input.b.block.down) return this.startBlock();
+      if (this.want('special', 0.3) && this.focus >= PLAYER.focusMax) {
+        this.consume('special'); return this.drawn ? this.startSpecial() : this.startDraw('special');
+      }
+      if (this.want('light', 0.3)) {
+        this.consume('light'); this.lastDodgeEnd = this.clock;
+        return this.drawn ? this.startAttack('thrust') : this.startDraw('light');
+      }
+      if (this.want('heavy', 0.3)) {
+        this.consume('heavy');
+        const held = this.heavyHold && this._heavyHeld(input.b);
+        if (!this.drawn) return this.startDraw(held ? 'charge' : 'heavy');
+        return held ? this.startCharge() : this.startHeavy(0);
+      }
+      if (input.b.block.down) return this.drawn ? this.startBlock() : this.startDraw('block');
       if (this.moveMag > 0.4 && this.clipT > cancel + 0.05) { this.lastDodgeEnd = this.clock; return this._toLoco(); }
     }
     if (this._endAt('loco')) this.lastDodgeEnd = this.clock;
@@ -561,13 +651,13 @@ export class Player extends Actor {
     this._brake(dt, 12);
     const tgt = this.lock?.alive ? this.lock : this.pickTarget(6);
     if (tgt) this.faceTowards(tgt.pos.x, tgt.pos.z, 6, dt);
+    if (this.want('dodge', 0.2)) { this.consume('dodge'); this._stopBlock(); return this.startDodge(); }
     // blockHit reaction plays inside the block state, then returns to the guard loop
     if (this.clip === 'blockHit' && this.clipT >= (this.clipMeta?.duration ?? 0.35)) {
       if (input.b.block.down) this.play('block', { fade: 0.1, loop: true });
       else { this._stopBlock(); return this._toLoco(); }
     }
     if (!input.b.block.down && this.clip !== 'blockHit') { this._stopBlock(); return this._toLoco(); }
-    if (this.want('dodge', 0.2)) { this.consume('dodge'); this._stopBlock(); return this.startDodge(); }
     if (this.want('light', 0.2) && this.clip !== 'blockHit') { this.consume('light'); this._stopBlock(); return this.startAttack(PLAYER.combo[0]); }
   }
   /** Called by combat on a successful normal block. */
@@ -587,9 +677,9 @@ export class Player extends Actor {
     const tgt = this.lock?.alive ? this.lock : this.pickTarget(6);
     if (tgt) this.faceTowards(tgt.pos.x, tgt.pos.z, 8, dt);
     if (this.clipT > 0.1) {
+      if (this.want('dodge', 0.2)) { this.consume('dodge'); return this.startDodge(); }
       if (this.want('light', 0.3)) { this.consume('light'); return this.startAttack(PLAYER.combo[0], { speed: 1.1 }); }
       if (this.want('heavy', 0.3)) { this.consume('heavy'); return this.startHeavy(0.5); }
-      if (this.want('dodge', 0.2)) { this.consume('dodge'); return this.startDodge(); }
       // a second strike in a combo can be parried again: re-arm the window on a new press
       if (input.b.block.pressed) { this.blockPressT = this.clock; }
     }
@@ -648,6 +738,7 @@ export class Player extends Actor {
   }
 
   die(dirX = 0, dirZ = 1) {
+    this.autoTarget = null;
     this.clearCounter();
     this.state = 'dead';
     this.alive = false;
@@ -684,9 +775,10 @@ export class Player extends Actor {
 
   /** Full reset for a (re)started wave. */
   revive() {
+    this.autoTarget = null; this.lightArmed = false;
     this.clearCounter();
     this.hp = this.maxHp; this.alive = true; this.posture = 0;
-    this.state = 'loco'; this.strike = null; this.blocking = false; this.iframes = false; this.hop = 0; this.leap = null;
+    this.state = 'loco'; this.strike = null; this.blocking = false; this.hop = 0; this.leap = null;
     this.invulnerable = false; this.execTarget = null; this.execCounter = null; this.execStabbed = false;
     this.frozenPose = false;
     this.stopAction(0.1);

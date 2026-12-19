@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node src/game/test/run.mjs && node --test src/game/test/counter.test.mjs src/condor/sword-build.test.mjs src/condor/battle-record.test.mjs src/condor/story.test.mjs src/condor/mystery.test.mjs src/condor/experience.test.mjs src/condor/encounter.test.mjs src/condor/menu-ui.test.mjs src/ui/pause-ui.test.mjs src/audio/session.test.mjs src/core/config.test.mjs src/core/assets.test.mjs src/world/terrain-pool.test.mjs",
+    "test": "node src/game/test/run.mjs && node --test src/game/test/counter.test.mjs src/condor/sword-build.test.mjs src/condor/battle-record.test.mjs src/condor/story.test.mjs src/condor/checkpoint.test.mjs src/condor/approach.test.mjs src/condor/mystery.test.mjs src/condor/experience.test.mjs src/condor/encounter.test.mjs src/condor/menu-ui.test.mjs src/ui/touch.test.mjs src/ui/pause-ui.test.mjs src/audio/session.test.mjs src/core/config.test.mjs src/core/assets.test.mjs src/fx/vfx.test.mjs src/world/terrain-pool.test.mjs src/world/terrain-cache.test.mjs src/world/shadows.test.mjs src/character/modelSkin.test.mjs src/world/terrain-chunks.test.mjs src/world/texbake.test.mjs src/world/rocks-lod.test.mjs tools/optimized-assets.test.mjs",
     "shot": "node tools/shot.mjs",
     "assets": "node tools/fetch-assets.mjs"
   },

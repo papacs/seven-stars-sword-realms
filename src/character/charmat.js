@@ -320,7 +320,7 @@ async function linenDetail() {
   if (texCache.linen) return texCache.linen;
   texCache.linen = (async () => {
     let pbr = null;
-    try { pbr = await loadPBR('rough_linen'); } catch (e) { console.warn('[charmat] rough_linen unavailable', e); }
+    try { pbr = await loadPBR('rough_linen', { arm: false }); } catch (e) { console.warn('[charmat] rough_linen unavailable', e); }
     let map = null;
     const img = pbr?.map?.image;
     if (img && img.width) {
@@ -344,7 +344,7 @@ async function linenDetail() {
 }
 
 async function leatherMaps() {
-  if (!texCache.leather) texCache.leather = loadPBR('brown_leather').catch((e) => { console.warn('[charmat] brown_leather unavailable', e); return {}; });
+  if (!texCache.leather) texCache.leather = loadPBR('brown_leather', { arm: false }).catch((e) => { console.warn('[charmat] brown_leather unavailable', e); return {}; });
   return texCache.leather;
 }
 
@@ -365,11 +365,11 @@ const LINEN_COMP = 1 / 0.58; // compensates the 200/255 sRGB mean of the linen d
 
 /**
  * Create the material set for one character. All are patched for atmosphere, flagged for the ACTORS layer by the
- * caller. Returns { skin, cloth, hair, straw, leather, steel, bronze, lacquer, gauze, list }.
+ * caller. GLB characters only need equipment materials and skip the procedural head and body textures.
  */
-export async function createCharMaterials(U) {
+export async function createCharMaterials(U, equipmentOnly = false) {
   const [linen, leather] = await Promise.all([linenDetail(), leatherMaps()]);
-  const straw = strawTextures(), hair = hairTextures(), steel = steelTextures(), pores = poreTextures();
+  const steel = steelTextures();
   const M = {};
 
   M.cloth = new THREE.MeshPhysicalMaterial({
@@ -380,21 +380,27 @@ export async function createCharMaterials(U) {
   });
   charHook(M.cloth, U, { kind: 'cloth', trans: [1, 0.85, 0.7], transK: [0.30, 0.08], rim: [1, 0.9, 0.75], rimK: 0.22, flutter: true, backShade: 1 });
 
-  M.skin = new THREE.MeshPhysicalMaterial({
-    vertexColors: true, roughness: 0.56, metalness: 0, specularIntensity: 0.55, sheen: 0.12, sheenRoughness: 0.7, sheenColor: new THREE.Color(0.75, 0.66, 0.6),
-    normalMap: pores.normalMap, normalScale: new THREE.Vector2(0.18, 0.18),
-  });
-  charHook(M.skin, U, { kind: 'skin', trans: [0.85, 0.42, 0.3], transK: [0.42, 0.06], rim: [1, 0.8, 0.68], rimK: 0.1 });
+  if (!equipmentOnly) {
+    const straw = strawTextures(), hair = hairTextures(), pores = poreTextures();
+    M.skin = new THREE.MeshPhysicalMaterial({
+      vertexColors: true, roughness: 0.56, metalness: 0, specularIntensity: 0.55, sheen: 0.12, sheenRoughness: 0.7, sheenColor: new THREE.Color(0.75, 0.66, 0.6),
+      normalMap: pores.normalMap, normalScale: new THREE.Vector2(0.18, 0.18),
+    });
+    charHook(M.skin, U, { kind: 'skin', trans: [0.85, 0.42, 0.3], transK: [0.42, 0.06], rim: [1, 0.8, 0.68], rimK: 0.1 });
 
-  M.hair = new THREE.MeshPhysicalMaterial({
-    vertexColors: true, map: hair.map, normalMap: hair.normalMap, normalScale: new THREE.Vector2(0.6, 0.6),
-    roughness: 0.42, metalness: 0, anisotropy: 0.75, anisotropyRotation: Math.PI / 2, side: THREE.DoubleSide,
-    sheen: 0.4, sheenRoughness: 0.4, sheenColor: new THREE.Color(0.35, 0.3, 0.25),
-  });
-  charHook(M.hair, U, { kind: 'hair', trans: [1, 0.7, 0.45], transK: [0.25, 0.03], rim: [1, 0.85, 0.65], rimK: 0.3, flutter: true, backShade: 1 });
+    M.hair = new THREE.MeshPhysicalMaterial({
+      vertexColors: true, map: hair.map, normalMap: hair.normalMap, normalScale: new THREE.Vector2(0.6, 0.6),
+      roughness: 0.42, metalness: 0, anisotropy: 0.75, anisotropyRotation: Math.PI / 2, side: THREE.DoubleSide,
+      sheen: 0.4, sheenRoughness: 0.4, sheenColor: new THREE.Color(0.35, 0.3, 0.25),
+    });
+    charHook(M.hair, U, { kind: 'hair', trans: [1, 0.7, 0.45], transK: [0.25, 0.03], rim: [1, 0.85, 0.65], rimK: 0.3, flutter: true, backShade: 1 });
 
-  M.straw = new THREE.MeshStandardMaterial({ vertexColors: true, map: straw.map, normalMap: straw.normalMap, normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.78, side: THREE.DoubleSide });
-  charHook(M.straw, U, { kind: 'straw', trans: [1, 0.78, 0.55], transK: [0.35, 0.06], rim: [1, 0.85, 0.6], rimK: 0.35, backShade: 1, contact: false });
+    M.straw = new THREE.MeshStandardMaterial({ vertexColors: true, map: straw.map, normalMap: straw.normalMap, normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.78, side: THREE.DoubleSide });
+    charHook(M.straw, U, { kind: 'straw', trans: [1, 0.78, 0.55], transK: [0.35, 0.06], rim: [1, 0.85, 0.6], rimK: 0.35, backShade: 1, contact: false });
+
+    M.gauze = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide, transparent: false, alphaHash: true, opacity: 0.55 });
+    charHook(M.gauze, U, { kind: 'cloth', trans: [1, 0.8, 0.6], transK: [0.4, 0.1], flutter: true, contact: false });
+  }
 
   M.leather = new THREE.MeshStandardMaterial({ vertexColors: true, map: leather.map ?? null, normalMap: leather.normalMap ?? null, normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.62, side: THREE.DoubleSide, color: new THREE.Color(1, 1, 1) });
   charHook(M.leather, U, { kind: 'plain', rim: [1, 0.85, 0.7], rimK: 0.08, backShade: 1 });
@@ -407,9 +413,6 @@ export async function createCharMaterials(U) {
 
   M.lacquer = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.34, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.14 });
   charHook(M.lacquer, U, { kind: 'plain', contact: false });
-
-  M.gauze = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide, transparent: false, alphaHash: true, opacity: 0.55 });
-  charHook(M.gauze, U, { kind: 'cloth', trans: [1, 0.8, 0.6], transK: [0.4, 0.1], flutter: true, contact: false });
 
   // shadow maps store the sun-facing surface (three's default for single-sided materials is the back face), so the
   // offset transmission lookup correctly finds the body between the sun and a front-lit face or robe

@@ -24,6 +24,8 @@ import { createTerrainMaterial } from './terrain-material.js';
 import { createPool } from './terrain-pool.js';
 import { createTerrainShadow } from './terrain-shadow.js';
 import { patchMaterial } from '../core/atmosphere.js';
+import { chunkTerrain } from './terrain-chunks.js';
+import { createTerrainCache, terrainSignature } from './terrain-cache.js';
 
 export { GROUND_GLSL, groundUniforms } from './ground-glsl.js';
 export { LAYOUT } from './layout.js';
@@ -113,21 +115,32 @@ function dataTex(data, format, type, { mips = false, nearest = false } = {}) {
 export async function createTerrain(app, opts = {}) {
   const t0 = performance.now();
   const timings = {};
-  const pool = opts.workers === false ? null : createPool();
   // start decoding the ground texture sets right away (overlaps the CPU bake)
   const setsP = bakeGroundSets({ size: opts.texSize || 1024 }).catch((err) => { console.error('[terrain] ground sets failed', err); return null; });
 
-  await F.ensureGrid(pool);
-  timings.grid = Math.round(performance.now() - t0);
-  Object.assign(app.world, { heightAt, normalAt, pathAt, groundInfo, isBlocked, addBlocker, roadLength: F.roadLUT().length });
-  initBlockers();
-  await nextTick();
+  // Cache only deterministic map data. Rebuild live colliders, geometry, textures,
+  // lighting and shadows on every visit, with the current quality and weather.
+  const axis = F.buildAxis();
+  const cache = opts.cache === false || F.hasGrid() ? null :
+    createTerrainCache(terrainSignature(LAYOUT, F.GRID, BAKE_N, BAKE_HALF), axis.length, BAKE_N);
+  const snapshot = await cache?.read();
+  timings.cacheRead = Math.round(performance.now() - t0);
+  timings.cacheHit = !!snapshot;
+  const pool = snapshot || opts.workers === false ? null : createPool();
+  let baked;
+  try {
+    if (snapshot) F.setGrid(axis, snapshot.H);
+    else await F.ensureGrid(pool);
+    timings.grid = Math.round(performance.now() - t0);
+    Object.assign(app.world, { heightAt, normalAt, pathAt, groundInfo, isBlocked, addBlocker, roadLength: F.roadLUT().length });
+    initBlockers();
+    await nextTick();
 
-  const plan = rockPlan();
-  const t1 = performance.now();
-  const baked = await bakeWorld({ pool, plan });
-  timings.bake = Math.round(performance.now() - t1);
-  pool?.close();
+    const t1 = performance.now();
+    baked = snapshot ?? await bakeWorld({ pool, plan: rockPlan() });
+    timings.bake = Math.round(performance.now() - t1);
+  } finally { pool?.close(); }
+  if (cache && !snapshot) void cache.write({ H: F.grid().H, ...baked });
   BAKED = { splat: baked.splat, ground: baked.ground, aux: baked.aux };
 
   G.tHeight.value = dataTex(baked.height, THREE.RedFormat, THREE.FloatType, { nearest: true });
@@ -139,7 +152,7 @@ export async function createTerrain(app, opts = {}) {
   G.uWorldRect.value.set(-BAKE_HALF, -BAKE_HALF, 2 * BAKE_HALF, 1 / (2 * BAKE_HALF));
   await nextTick();
 
-  // mesh (bible §4.2): separable grid, 0.75 m core → ±1.5 km, one draw call
+  // Separable grid, 0.75 m core → ±1.5 km; shared buffers with native per-chunk frustum culling.
   const arr = F.buildGeometryArrays();
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(arr.pos, 3));
@@ -149,6 +162,7 @@ export async function createTerrain(app, opts = {}) {
   geo.boundingBox = new THREE.Box3(new THREE.Vector3(-F.GRID.edge, -100, -F.GRID.edge), new THREE.Vector3(F.GRID.edge, 300, F.GRID.edge));
 
   // long hill shadows beyond the far shadow map (GPU heightfield march toward the sun, re-baked when it moves)
+  if (opts.sky) await opts.sky;
   let sunVis = null;
   try { sunVis = createTerrainShadow(app); } catch (err) { console.warn('[terrain] sun-visibility bake failed', err); }
   const sets = await setsP;
@@ -162,10 +176,11 @@ export async function createTerrain(app, opts = {}) {
   mesh.renderOrder = 0;
   mesh.matrixAutoUpdate = false;
   mesh.updateMatrix();
+  const chunks = chunkTerrain(mesh, arr.n);
   app.scene.add(mesh);
   timings.total = Math.round(performance.now() - t0);
 
-  const terrain = { mesh, material, stats: baked.stats, timings, sets, bakes: BAKED, params: material.userData.params, sunVis };
+  const terrain = { mesh, chunks, material, stats: baked.stats, timings, sets, bakes: BAKED, params: material.userData.params, sunVis };
   readyResolve(terrain);
   if (app.params?.has?.('debug')) console.info('[terrain]', timings, baked.stats);
   return terrain;

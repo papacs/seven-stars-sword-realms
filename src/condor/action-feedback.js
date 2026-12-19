@@ -115,7 +115,7 @@ export function createActionFeedback(app, game, root) {
       timing.style.setProperty('--timing', Math.min(1, remaining / (P.counterDuration || 1.6)));
     }
   }
-  let tick = 0;
+  let tick = 0, lastStatus = '';
   const system = {
     update(dt, t, a, rawDt = dt) {
       const visible = canShow(); dock.hidden = !visible; hits.hidden = !visible;
@@ -124,8 +124,10 @@ export function createActionFeedback(app, game, root) {
       for (const threat of threats.values()) threat.age += dt;
       for (const m of marks) {
         m.age += dt;
-        m.el.hidden = m.age >= .7;
-        if (m.el.hidden) continue;
+        if (m.age >= .7) {
+          if (!m.el.hidden) m.el.hidden = true;
+          continue;
+        }
         projected.copy(m.pos).project(app.camera);
         m.el.hidden = projected.z < -1 || projected.z > 1 || Math.abs(projected.x) > .96 || Math.abs(projected.y) > .94;
         if (m.el.hidden) continue;
@@ -138,8 +140,9 @@ export function createActionFeedback(app, game, root) {
       tick += rawDt; if (tick < .04) return; tick = 0;
       updateTiming();
       const intent = game.swordArts?.intent, path = SWORD_PATHS.find(p => p.id === intent?.path);
-      swordStatus.hidden = !path;
-      if (path) {
+      const status = path ? `${path.id}/${P.focus}/${intent.stars}/${[...intent.seals]}` : '';
+      if (swordStatus.hidden === !!path) swordStatus.hidden = !path;
+      if (path && lastStatus !== status) {
         swordStatus.style.setProperty('--sword', path.color);
         swordStatus.style.setProperty('--qi', Math.min(1, P.focus / 100));
         swordStatus.classList.toggle('ready', P.focus >= 100);
@@ -151,10 +154,14 @@ export function createActionFeedback(app, game, root) {
           mark.classList.toggle('selected', p.id === intent.path);
           mark.classList.toggle('sealed', intent.seals.has(p.id));
         }
-        seals.setAttribute('aria-label', `三路共鸣 ${intent.seals.size}/3，当前${path.name}。按 1、2、3 换剑路`);
+        const changePath = game.input.touch.enabled ? '点「剑路」换势' : '按 1、2、3 换剑路';
+        seals.setAttribute('aria-label', `三路共鸣 ${intent.seals.size}/3，当前${path.name}。${changePath}`);
       }
+      lastStatus = status;
       const state = P.state, meta = P.clipMeta;
-      let text = '从容行剑', detail = '按下出剑 · 长按转蓄力', tone = 'quiet', progress = null;
+      const assist = game.easyCombat && (P.inCombat || P.autoTarget || ['intro','fight'].includes(game.director.state));
+      let text = assist ? (game.input.touch.enabled ? '长按「斩」连招' : '长按左键 / J 连招') : '从容行剑';
+      let detail = assist ? '满气命中两剑接剑境 · 空格闪避' : '按下出剑 · 长按转蓄力', tone = 'quiet', progress = null;
       if (state === 'attack') {
         text = P.clip === 'heavy' ? '重剑 · 破阵' : P.clip === 'thrust' ? '追身 · 刺' : `连剑 · ${['一', '二', '三', '四'][Math.max(0, P.comboIdx)] ?? '终'}式`;
         const combo = meta?.combo;
@@ -179,11 +186,16 @@ export function createActionFeedback(app, game, root) {
       } else if (P.sprinting) {
         text = '轻功 · 疾行'; detail = 'J 追身出剑';
       }
+      if (P.autoChain && state !== 'special') {
+        if (state === 'loco') text = '追身 · 近敌';
+        detail = '连招中 · 松手停追 · 空格闪避'; tone = 'jade';
+      }
       if (feedbackAge < 1.1) { text = feedback; tone = feedbackTone; if (feedbackDetail) detail = feedbackDetail; }
       if (name.textContent !== text) name.textContent = text;
       if (hint.textContent !== detail) hint.textContent = detail;
       if (stance.dataset.tone !== tone) stance.dataset.tone = tone;
-      meter.hidden = progress === null; meter.style.setProperty('--progress', progress ?? 0);
+      if (meter.hidden !== (progress === null)) meter.hidden = progress === null;
+      if (progress !== null) meter.style.setProperty('--progress', progress);
       for (const [action, el] of keys) {
         const active = action === 'light' ? state === 'attack' && P.clip !== 'heavy'
           : action === 'heavy' ? state === 'charge' || P.clip === 'heavy' && state === 'attack'

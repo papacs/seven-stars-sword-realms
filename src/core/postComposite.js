@@ -113,8 +113,8 @@ void main() {
   float lm = dot(m, WXP_LUMA601);
   m = mix(m, vec3(lm), uLowHealth * 0.35 * (1.0 - vig * 0.5));
   m = mix(m, m * vec3(0.55, 0.12, 0.10), uLowHealth * (0.35 + 0.25 * uPulse) * smoothstep(0.55, 0.0, vig));
-  // 9 letterbox (2.39:1)
-  if (uLetterbox > 0.0) {
+  // 9 landscape letterbox (2.39:1); portrait needs the full height for its scene and dialogue.
+  if (uLetterbox > 0.0 && uAspect >= 1.0) {
     float bar = max(0.0, 0.5 - 0.5 * uAspect / 2.39) * uLetterbox;
     float e = uTexel.y * 1.5;
     m *= smoothstep(bar - e, bar + e, uv.y) * smoothstep(bar - e, bar + e, 1.0 - uv.y);

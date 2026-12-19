@@ -2,14 +2,17 @@ import * as THREE from 'three';
 import { Actor } from '../game/actor.js';
 import { bus } from '../core/bus.js';
 import { lamps } from '../core/lamps.js';
-import { CondorQuest, OBJECTIVES } from './story.js';
+import { CondorQuest, OBJECTIVES, storyHint } from './story.js';
 import { LEVEL, markCleared } from '../levels/index.js';
 import { createVillageGate } from './gate.js';
 import { createSwordArts } from './sword-arts.js';
 import { createSoundPanel } from './sound-panel.js';
+import { swordManual } from './sword-manual.js';
 import { createExperienceQA } from './experience-qa.js';
 import { createEncounterExperience } from './encounter.js';
 import { createSwordTitle } from './presentation.js';
+import { BATTLE_STAGES, captureCheckpoint, rewardsAt, storySlot } from './checkpoint.js';
+import { createApproach } from './approach.js';
 import { Mystery, MYSTERY_CLUES, mysteryEnding } from './mystery.js';
 import { createMysteryProps } from './mystery-props.js';
 import { cycleDialogFocus, restoreDialogFocus } from '../ui/dialog-focus.js';
@@ -18,7 +21,9 @@ import './chapter.css';
 export async function createCondorChapter(app, game) {
   const quest = new CondorQuest(), d = game.director, P = game.player;
   const mystery = new Mystery();
-  const chapter = game.chapter = { modal: false, quest, mystery };
+  const approach = createApproach(game);
+  const chapter = game.chapter = { modal: false, quest, mystery, approach };
+  const touch = game.input.touch.enabled;
   await createVillageGate(app);
   const relics = createMysteryProps(app);
   document.body.classList.add('condor-story');
@@ -48,17 +53,10 @@ export async function createCondorChapter(app, game) {
   root.innerHTML = `<div class="cq" hidden><small>射雕 · 序章</small><h2></h2><p></p></div>
     <div class="cloc"><b>牛家村</b>临安府 · 庆元年间</div>
     <div class="ctarget" hidden></div><button class="cprompt" hidden></button>
-    <div class="cguide" hidden><i>↑</i><span></span></div>
+    <button type="button" class="cguide" hidden><i aria-hidden="true">↑</i><span></span><em></em></button>
     <div class="cactions" hidden><button data-do="manual"><kbd>Z</kbd>剑谱</button><button data-do="interact"><kbd>X</kbd>交谈 / 察看</button><button data-do="camera"><kbd>B</kbd>视角归位</button><button data-do="audio">设置</button></div>
     <section class="cdialog" role="dialog" aria-label="江湖对话" aria-modal="true" hidden><div class="cdwrap"><div class="cdlabel">射雕英雄传 · 同人序章</div><div class="cdspeaker"></div><p class="cdtext"></p><div class="cdchoices"></div><span class="cdcount"></span></div></section>
-    <section class="cmanual" role="dialog" aria-label="全真剑谱" aria-modal="true" hidden><div class="cmwrap"><small class="cdlabel">本作武学系统 · 丘处机</small><h1>七星剑境</h1><p>精准招架 +2 剑意，极限闪避、制敌各 +1。3 星强化下一次满气 E，7 星释放「北斗合一」。三路共鸣：守、破、御各施一次强化剑境，第三路也会触发北斗合一；印记跨战保留，合一或失败清空。每场试招可额外获得 2 星与 30 真气，无需完成也能继续剧情。剑路为本作原创演绎。</p><div class="cmgrid">
-    <article><small>1 · 守势</small><h3>回风剑围</h3><p>环身剑围打击近处敌人架势，恢复自身气血。剑意强化后扩大威力；北斗合一扩大范围并恢复更多气血。</p></article>
-    <article><small>2 · 破势</small><h3>惊雷贯日</h3><p>一线高速剑气，向远处贯穿，擅长压制首领架势。强化后伤害与破势能力提高。</p></article>
-    <article><small>3 · 御势</small><h3>流云三叠</h3><p>三道剑气分向前方扇面，压制多名敌人。贴身释放时可让多道剑气汇击同一目标。</p></article>
-    <article><small>J / 鼠标左键 · 连按</small><h3>连环剑</h3><p>四段剑式有不同的出手方向，按剑刃轨迹、距离与出手窗口判定命中。贴身连续追击积攒真气。</p></article>
-    <article><small>K / 鼠标右键 · 看准来势</small><h3>借势回锋</h3><p>落剑瞬间招架，或用闪避穿过来袭，可开启 1.6 秒回锋窗口。接近按 J / 左键或 C，下一次近战命中伤害提高 35%、架势伤害提高 60%，额外获得 1 星剑意与 12 真气。按住招架则防御；红色重击请闪避。</p></article>
-    <article><small>C 重剑 · 按住左键蓄力</small><h3>破阵身法</h3><p>重剑压制架势。Space 闪避穿过攻击后，接轻剑追身；方向由 WASD 控制。</p></article>
-    </div><p>WASD 行走　J 连击　K 招架　Space 闪避　Q 锁定　E 满气剑境　B 视角归位　M 静音　Esc 暂停</p><button class="cmclose">合上剑谱 · Z</button></div></section>
+    ${swordManual(touch)}
 
     <div class="ccredit">同人可玩序章 · 基于 jbang2004 开源《长风》 · 资源署名与许可见 CREDITS.md</div>`;
   document.body.append(root);
@@ -68,37 +66,63 @@ export async function createCondorChapter(app, game) {
   $('.cmanual .cmgrid').insertAdjacentHTML('afterend', `<section class="cmysterybook" aria-label="雨夜异闻"><header><small>拾遗 · 留意主路之外</small><h2>雨夜异闻 <span></span></h2><p>旧物未必会说真话。将听见的、看见的留在此处，再回头对照。</p></header><div class="cmysteryentries"></div></section>`);
   root.insertAdjacentHTML('beforeend', '<div class="cmysterynotice" role="status" hidden></div>');
   const dialog = $('.cdialog'), choices = $('.cdchoices'), panel = $('.cq'), marker = $('.ctarget'), prompt = $('.cprompt'), guide = $('.cguide');
+  const guideArrow = guide.querySelector('i'), guideText = guide.querySelector('span'), guideAction = guide.querySelector('em');
   let pages = [], pageIndex = 0, after = null, started = false, manual = false, manualFocus = null, lastStage = '', wasLocked = false, endingDelay = 0;
   createSwordArts(app, game, root);
   createEncounterExperience(app, game, root);
   const sound = createSoundPanel(game, root, { isAllowed: () => started, open: modalOn, close: modalOff });
   let previewBoss = null;
   let discoveryTime = 0, bellReward = false;
+  const slot = storySlot(app.params, P.maxHp);
+  const saveStatus = document.createElement('span');
+  saveStatus.className = 'csave-status'; saveStatus.setAttribute('role', 'status');
+  panel.querySelector('small').append(saveStatus);
+  let savedTime = 0;
+  function save() {
+    if (!slot || !started || !P.alive || bellReward) return;
+    const stored = slot.save(captureCheckpoint(game, slot.current));
+    saveStatus.textContent = stored ? '本机已存' : '仅本页保留';
+    savedTime = stored ? 3 : 8;
+  }
+  bus.on('inscription:learned', save);
+  bus.on('sword:path', save);
+  bus.on('sword:art', () => { if (!BATTLE_STAGES.includes(quest.stage)) save(); });
 
   function renderJournal() {
     $('.cmysterybook h2 span').textContent = `${mystery.discoveries.size} / 3`;
+    $('.cmysterybook header p').textContent = storyHint(mystery.nextClue?.hint ?? '三处异闻已齐。旧剑痕与藏纸上的剑路相合，纸边还留着半月缺口。先收在剑谱里，回头与主线线索对照。', game.input.touch.enabled);
     $('.cmysteryentries').replaceChildren(...MYSTERY_CLUES.map((entry, i) => {
       const found = mystery.discoveries.has(entry.id), article = document.createElement('article');
       article.classList.toggle('found', found);
       const label = document.createElement('small'); label.textContent = `${String(i + 1).padStart(2, '0')} · ${found ? '已记' : '待察'}`;
       const title = document.createElement('h3'); title.textContent = entry.id === 'bell' && !found ? '檐下铜铃' : entry.name;
-      const text = document.createElement('p'); text.textContent = found ? entry.record : entry.hint;
+      const text = document.createElement('p'); text.textContent = found ? entry.record : storyHint(entry.hint, game.input.touch.enabled);
       article.append(label, title, text); return article;
     }));
   }
   function foundRelic(id) {
     renderJournal();
+    updateObjective();
     $('.cmysterynotice').textContent = mystery.complete ? '三处异闻已齐 · 可回铜铃旁听余声' : `${MYSTERY_CLUES.find(c => c.id === id).name} · 已记入剑谱异闻`;
     discoveryTime = 4;
     if (id === 'bell') bellReward = true;
+    else save();
     bus.emit('ui:sfx', { kind: 'focus' });
   }
   renderJournal();
 
   function updateObjective() {
-    const [title, text] = OBJECTIVES[quest.stage];
+    let [title, text] = OBJECTIVES[quest.stage];
+    if (quest.stage === 'complete') {
+      title = `雨夜异闻 · ${mystery.discoveries.size} / 3`;
+      text = mystery.nextClue?.hint ?? '三处异闻已齐 · 此夜谜局已破。可自由练剑，或按 Esc 前往其他演武地图。';
+    }
     panel.querySelector('h2').textContent = title;
-    panel.querySelector('p').textContent = text;
+    if (game.easyCombat && quest.stage === 'ambush')
+      text = touch ? '长按「斩」追击，满气命中两剑接剑境。滑到「闪」躲招。' : '长按左键或 J 追击，满气命中两剑接剑境。空格躲招。';
+    if (quest.stage === 'meeting')
+      text = touch ? '点「前往」走近灯下的郭啸天，再点提示交谈。' : '按 X 走近灯下的郭啸天，再按 X 交谈。';
+    panel.querySelector('p').textContent = storyHint(text, touch);
     root.dataset.stage = quest.stage; root.dataset.route = quest.route ?? '';
   }
   function cinema(speaker, wide = false, focus = null) {
@@ -125,7 +149,7 @@ export async function createCondorChapter(app, game) {
   }
   function modalOff() {
     chapter.modal = false; game.clearInput(); P.controlEnabled = !game.paused && game.state === 'playing';
-    if (bellReward) { bellReward = false; P.gainFocus(35); game.swordArts.earn(2, '旧铃回响'); }
+    if (bellReward) { bellReward = false; P.gainFocus(35); game.swordArts.earn(2, '旧铃回响'); save(); }
     document.body.classList.remove('condor-dialogue');
     bus.emit('chapter:modal', { open: false });
     dialog.hidden = true; $('.cmanual').hidden = true;
@@ -133,6 +157,7 @@ export async function createCondorChapter(app, game) {
     $('.cactions').hidden = false;
     app.pipeline?.fx?.letterbox?.(false);
     game.camera.setMode('follow', { heading: game.camera.heading, blend: 1.6 });
+    updateObjective();
     if (wasLocked && !game.paused && game.state === 'playing') game.input.requestLock();
   }
   function showPage() {
@@ -160,20 +185,23 @@ export async function createCondorChapter(app, game) {
     dialog.hidden = false; showPage();
   }
   function wave(i) {
+    save();
     d.clearSent = false; d.sheathed = false; d.startWave(i);
-    if (i === 2 && previewBoss) {
+    if (i === 2) {
       const spawn = d.pending[0];
-      if (spawn) { spawn.x = previewBoss.pos.x; spawn.z = previewBoss.pos.z; }
+      if (spawn) { spawn.x = bossSpot.x; spawn.z = bossSpot.z; }
       previewBoss = null;
     }
     game.camera.setMode('follow', { heading: Math.PI, blend: 1.4 });
     game.letterboxT = 0; app.pipeline?.fx?.letterbox?.(false); updateObjective();
   }
+  const bossSpot = { x: 2.5, z: -4.5 };
+  function setRouteEnemies(route) {
+    LEVEL.waves[0].enemies = route === 'aid' ? ['bandit', 'bandit'] : ['bandit', 'bandit', 'spearman'];
+  }
   function select(route) {
     if (!quest.choose(route)) return;
-    // A real tactical consequence: aid preserves a quiet two-man fight and full qi;
-    // pursuit draws an extra spearman but grants qi after the evidence instead.
-    LEVEL.waves[0].enemies = route === 'aid' ? ['bandit', 'bandit'] : ['bandit', 'bandit', 'spearman'];
+    setRouteEnemies(route);
     P.gainFocus(route === 'aid' ? 100 : 40);
     modalOff(); wave(0);
   }
@@ -224,28 +252,40 @@ export async function createCondorChapter(app, game) {
       talk([{ speaker: record.name, focus: relics[id].focus, text: record.record }]);
     }
   }
+  function waypoint() {
+    if (quest.stage === 'evidence') return clue;
+    if (quest.stage === 'meeting' || quest.stage === 'return') return npc.pos;
+    if (quest.stage === 'complete' && mystery.nextClue) return relics[mystery.nextClue.id].pos;
+    return null;
+  }
   function interact() {
     if (chapter.modal || game.state !== 'playing' || !started) return;
     const near = nearbyInteraction();
+    if (!near) {
+      const target = waypoint();
+      if (target) approach.toggle(target);
+      return;
+    }
+    approach.cancel();
     if (near && ['gate', 'stele', 'bell'].includes(near.id)) return inspectRelic(near.id);
     if (quest.stage === 'meeting' && P.distTo(npc) < 3.2) {
       talk([
-        { speaker: '郭啸天', text: '道长！那些黑衣人不抢财物，进村却先问一个青衣道人。他们说，你今晚一定会来……我还未报你的姓名。' },
-        { speaker: '丘处机', text: '贫道循着七日前的无名信而来，信上也画着六点星位。先到灯下，雨里的人，由贫道来问。' },
-        { speaker: '郭啸天', text: '带信的人正往村门退。还有件怪事：门槛旧痕，与你握剑的手势很像；碑后那句话，我也从来没看懂。救人还是追信，只能先顾一头。', choices: [
+        { speaker: '郭啸天', text: '道长！黑衣人进村不抢钱，只问一个青衣道人。他们说你今夜一定来。你们……约好了？' },
+        { speaker: '丘处机', text: '贫道只收到一封无名信，可没约人淋雨。先说眼下的事：谁受伤，谁带信？' },
+        { speaker: '郭啸天', text: '伤者在灯下，信使正往村门退，只能先顾一头。还有，门槛旧剑痕竟与你的握剑手势相似，得空也请看看。', choices: [
           { label: '先安顿伤者', note: '两名追兵 · 以完整真气迎战', action: () => select('aid') },
           { label: '迎上去截住信使', note: '额外枪兵加入 · 寻迹后真气充盈', action: () => select('pursue') },
         ] },
       ]);
     } else if (quest.stage === 'evidence' && P.pos.distanceTo(clue) < 3.5) {
       talk([
-        { speaker: '丘处机', text: `蜡封缺了半个月牙。密令上写着：“戌正，青衣道人至。${quest.route === 'aid' ? '来客会停在灯下。' : '来客会追过村门。'}试其剑，勿问第七人。”落款却是昨日。有人竟先写好了我的来路。` },
-        { speaker: '丘处机', text: quest.route === 'aid' ? '郭兄弟还活着，便不是一纸密令能定下的结局。纸背有“右偏半寸”四字……先收好。竹林里又多了弓弦声。' : '信使遗下的丹丸，还未被雨水浸透。先调匀内息。写信的人知道我会追，却未必知道我会追到哪一步。' },
+        { speaker: '丘处机', text: '蜡封缺了半个月牙。密令写着：“道人停灯下，二人围庙；若追过村门，添枪手一名。试其剑，勿问第七人。”落款是昨日。原来两条路都埋好了伏兵。' },
+        { speaker: '丘处机', text: quest.route === 'aid' ? '还好先护住了伤者。写信的人忙着算剑路，倒没算贫道会先救人。纸背还有“右偏半寸”四字……先收好，竹林里又多了弓弦声。' : '那枪手果然在等我。信使却丢下了丹丸，倒省了贫道赶路的力气。先调匀内息，再去问问，谁这么爱替人安排。' },
       ], () => { if (quest.inspect()) { paper.visible = seal.visible = false; P.gainFocus(100); wave(1); } });
     } else if (quest.stage === 'return' && P.distTo(npc) < 3.2) {
       // Reveal the actual opponent for his line, then reuse the same pooled body for the duel.
       previewBoss = game.pool.swordmaster[0];
-      previewBoss.place(2.5, -4.5, Math.atan2(P.pos.x - 2.5, P.pos.z + 4.5));
+      previewBoss.place(bossSpot.x, bossSpot.z, Math.atan2(P.pos.x - bossSpot.x, P.pos.z - bossSpot.z));
       previewBoss.ch.setVisible(true); previewBoss.ch.sword.setDrawn(true);
       previewBoss.setLocomotion(0, 0, 0, true); previewBoss.pose(0.016, game.time);
       talk([
@@ -258,20 +298,37 @@ export async function createCondorChapter(app, game) {
   function ending() {
     talk([
       ...mysteryEnding(mystery, quest.route),
-      { speaker: mystery.complete ? '雨夜异闻 · 第七处留白' : '风雨牛家村 · 未署名的信', text: mystery.complete ? '三处旧物，终于指向同一场布置。你将那张写有“长风”二字的纸夹入剑谱。远处传来两声铃响，第三声始终没有到来。' : '信使走了，留信的人仍未现身。村门、苔碑、檐下铜铃，都还留在雨里。有些答案，须得回头再看一眼。', choices: [
-        { label: '重走这一夜', note: '尝试另一条选择', action: () => location.reload() },
-        { label: '留在牛家村', note: '自由练剑与探索', action: () => { quest.finish(); modalOff(); d.explore(); markCleared('niujia'); bus.emit('chapter:complete'); updateObjective(); } },
+      { speaker: mystery.complete ? '雨夜异闻 · 第七处留白' : '风雨牛家村 · 未署名的信', text: mystery.complete ? '郭啸天笑了：“热汤有，只是道长下回赴约，可别把追兵也带来。”你把“长风”纸条夹入剑谱。救人、退敌、破谜，今夜的账算清了；第七个名字，留待来日。' : '郭啸天去添热汤，村里终于只剩雨声。若还想查清留信人的把戏，可留下来循指引找旧物；线索都记在「剑谱 → 雨夜异闻」。', choices: [
+        { label: '重走这一夜', note: '返回标题，可从头再来', action: () => { markCleared('niujia'); d.toTitle(); } },
+        { label: '留在牛家村', note: mystery.complete ? '异闻已齐 · 自由练剑' : `异闻 ${mystery.discoveries.size}/3 · 跟随指引补齐线索`, action: () => { quest.finish(); modalOff(); d.explore(); markCleared('niujia'); bus.emit('chapter:complete'); updateObjective(); save(); } },
       ] },
     ]);
   }
-  function begin() {
-    started = true; d.explore(); panel.hidden = false; updateObjective();
+  function begin(checkpoint = null) {
+    started = true; d.explore(); panel.hidden = false;
+    if (checkpoint) {
+      const { stage, route, clues, hp, focus, x, z, yaw } = checkpoint;
+      quest.stage = stage; quest.route = route;
+      mystery.discoveries = new Set(clues); renderJournal(); updateObjective();
+      if (route) setRouteEnemies(route);
+      paper.visible = seal.visible = ['meeting', 'ambush', 'evidence'].includes(stage);
+      P.place(x, z, yaw); P.hp = hp; P.gainFocus(focus - P.focus);
+      bus.emit('player:hp', { hp, max: P.maxHp });
+      game.progression.restore(checkpoint, rewardsAt(stage));
+      game.swordArts.restore(checkpoint);
+      game.clearInput(); game.camera.resetBehind(yaw);
+      const battle = BATTLE_STAGES.indexOf(stage);
+      if (battle >= 0) wave(battle);
+      else if (stage === 'ending') ending();
+      return;
+    }
+    updateObjective();
     talk([
-      { speaker: '临安府 · 牛家村', text: '七日前，一封没有署名的信送到你手上。信中只说：雨起牛家村，来客莫回头。今夜，你循着黑衣人的足迹来到这里，雨恰好落下。', wide: true },
-      { speaker: '丘处机', text: '信上六点星位，第七处却空着。前面有灯，也有人。先问清楚，再拔剑。', wide: true },
-    ], () => { game.hud?.showHint?.(true); });
+      { speaker: '临安府 · 牛家村', text: '七日前，你收到一封无名信：“雨起牛家村，来客莫回头。”今夜如约而来，等你的却是一村追兵。', wide: true },
+      { speaker: '丘处机', text: '请人赴约，连把伞也不备。前面灯下有人，先问清楚，再拔剑。', wide: true },
+    ], () => { game.hud?.showHint?.(true); save(); });
   }
-  d.begin = begin;
+  d.begin = () => begin(slot?.current);
   const oldRestart = d.restartWave.bind(d);
   d.restartWave = () => {
     if (['meeting', 'evidence', 'return', 'ending', 'complete'].includes(quest.stage)) {
@@ -285,15 +342,21 @@ export async function createCondorChapter(app, game) {
   const oldToTitle = d.toTitle.bind(d);
   d.toTitle = () => {
     endingDelay = discoveryTime = 0; bellReward = false; chapter.modal = false;
+    savedTime = 0; saveStatus.textContent = ''; P.gainFocus(-P.focus);
+    manual = false; sound.hide(); $('.cmanual').hidden = true; previewBoss = null;
+    document.body.classList.remove('condor-dialogue');
+    app.pipeline?.fx?.letterbox?.(false); game.letterboxT = 0;
     mystery.reset(); quest.stage = 'meeting'; quest.route = null; renderJournal();
     paper.visible = seal.visible = true;
     panel.hidden = true; dialog.hidden = true; $('.cactions').hidden = true; started = false; oldToTitle();
+    title?.setCheckpoint(slot?.current);
   };
   bus.on('wave:clear', ({ index }) => {
     if (!quest.clear(index)) return;
     d.state = 'explore'; d.t = 0; game.player.lockOn(null); game.letterboxT = 0;
     app.pipeline?.fx?.letterbox?.(false); game.camera.setMode('follow', { blend: 1.5 });
     updateObjective();
+    save();
     if (quest.stage === 'ending') endingDelay = 4;
   });
   function toggleManual() {
@@ -316,6 +379,13 @@ export async function createCondorChapter(app, game) {
     else if (action === 'audio') sound.toggle();
   });
   prompt.onclick = interact;
+  guide.onclick = () => {
+    if (chapter.modal || game.state !== 'playing' || !started) return;
+    const target = waypoint();
+    if (!target) return;
+    if (nearbyInteraction()?.pos === target) interact();
+    else approach.toggle(target);
+  };
   addEventListener('keydown', e => {
     if (game.progression?.isOpen) return;
     if (sound.isOpen) return;
@@ -356,38 +426,44 @@ export async function createCondorChapter(app, game) {
     $('.cloc').hidden = game.state !== 'playing' || chapter.modal;
     $('.cactions').hidden = !started || game.state !== 'playing' || chapter.modal;
     const canExplore = started && game.state === 'playing' && !chapter.modal && !game.paused;
+    if (canExplore && savedTime > 0 && (savedTime -= rawDt) <= 0) saveStatus.textContent = '';
     $('.cmysterynotice').hidden = discoveryTime <= 0 || !canExplore;
     if (canExplore) discoveryTime = Math.max(0, discoveryTime - rawDt);
-    const target = quest.stage === 'evidence' ? clue : ['meeting', 'return'].includes(quest.stage) ? npc.pos : null;
+    const nextRelic = quest.stage === 'complete' ? mystery.nextClue : null;
+    const target = waypoint();
+    const targetName = nextRelic ? `异闻 · ${nextRelic.id === 'bell' ? '檐下铜铃' : nextRelic.name}` : target === clue ? '苔碑 · 遗落的密令' : '灯下 · 郭啸天';
     const usable = !!target && started && game.state === 'playing' && !chapter.modal;
+    const near = canExplore ? nearbyInteraction() : null;
     guide.hidden = !usable; targetRing.visible = usable;
     clueLamp.weight = quest.stage === 'evidence' ? 2.5 : 0;
     if (usable) {
       const distance = Math.hypot(P.pos.x - target.x, P.pos.z - target.z);
+      const steps = Math.ceil(distance);
       projected.copy(target).applyMatrix4(app.camera.matrixWorldInverse);
-      guide.querySelector('i').style.transform = `rotate(${Math.atan2(projected.x, -projected.z)}rad)`;
-      guide.querySelector('span').textContent = `${target === clue ? '苔碑 · 遗落的密令' : '灯下 · 郭啸天'}　${Math.ceil(distance)} 步`;
+      guideArrow.style.transform = `rotate(${Math.atan2(projected.x, -projected.z)}rad)`;
+      const directionText = `${targetName}　${steps} 步`;
+      if (guideText.textContent !== directionText) guideText.textContent = directionText;
+      const action = near?.pos === target ? '交互' : approach.active ? '停止' : '前往';
+      const actionText = touch ? action : `X ${action}`;
+      if (guideAction.textContent !== actionText) guideAction.textContent = actionText;
       targetRing.position.copy(target); targetRing.position.y = game.heightAt(target.x, target.z) + .06;
       targetRing.scale.setScalar(1 + Math.sin(t * 2.5) * .12);
-      projected.copy(target); projected.y += target === clue ? 0.65 : 2.15;
+      projected.copy(target); projected.y += nextRelic ? (nextRelic.id === 'bell' ? 2.1 : .65) : target === clue ? .65 : 2.15;
       projected.project(app.camera);
       marker.hidden = projected.z > 1 || projected.z < -1 || Math.abs(projected.x) > 1 || Math.abs(projected.y) > 1;
       marker.style.left = `${(projected.x * .5 + .5) * innerWidth}px`;
       marker.style.top = `${(-projected.y * .5 + .5) * innerHeight}px`;
-      marker.textContent = `${target === clue ? '遗落的密令' : '郭啸天'} · ${Math.ceil(distance)}步`;
+      const markerText = `${nextRelic ? targetName : target === clue ? '遗落的密令' : '郭啸天'} · ${steps}步`;
+      if (marker.textContent !== markerText) marker.textContent = markerText;
     } else marker.hidden = true;
-    const near = canExplore ? nearbyInteraction() : null;
     prompt.hidden = !near;
     if (near && prompt.dataset.target !== near.id) {
-      prompt.dataset.target = near.id; prompt.innerHTML = `<kbd>X</kbd>${near.name}`;
+      prompt.dataset.target = near.id; prompt.innerHTML = `<kbd>${game.input.touch.enabled ? '点击' : 'X'}</kbd>${near.name}`;
     }
     sound.update();
   } });
-  const credit = document.querySelector('.scr.title .en i');
-  if (credit) credit.textContent = '七星剑境 · 见招拆招 · 三路成阵';
-  const title = document.querySelector('.scr.title .go .t b');
-  if (title) title.textContent = '点击 · 入江湖';
-  createSwordTitle(app, '风雨牛家村 · 丘处机的江湖初夜');
+  const title = createSwordTitle(app, '风雨牛家村 · 丘处机的江湖初夜', () => begin(), game.easyCombat);
+  title?.setCheckpoint(slot?.current);
   if (app.params.get('state') === 'playing' || app.params.has('demo')) begin();
   return chapter;
 }

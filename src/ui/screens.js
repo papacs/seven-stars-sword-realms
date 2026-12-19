@@ -27,9 +27,9 @@ export const BOSS_NAMES = {
 export const CONTROLS = [
   ['W A S D', '行', 'move'],
   ['Mouse', '顾', 'look'],
-  ['LMB', '斩', 'strike'],
-  ['Hold LMB', '劈', 'heavy'],
-  ['RMB', '格', 'block · parry on impact'],
+  ['左键 / J', '斩', 'strike'],
+  ['长按 C', '松手重斩', 'heavy'],
+  ['右键 / K', '格', 'block · parry on impact'],
   ['Space', '闪', 'dodge'],
   ['Shift', '疾', 'sprint'],
   ['Q · Tab', '锁', 'lock on'],
@@ -104,7 +104,7 @@ ${FILTERS}
       <button data-act="restart"><b>重来</b><i>restart</i></button>
       <button data-act="controls"><b>招式</b><i>controls</i></button>
       <div class="vol"><b>声</b><div class="sl"><div class="tr m"></div><div class="fl m"></div></div><i>volume</i></div>
-      <div class="qual"><b>画</b><button type="button" class="qo" data-q="low" aria-pressed="false">流畅</button><button type="button" class="qo" data-q="med" aria-pressed="false">均衡</button><button type="button" class="qo" data-q="high" aria-pressed="false">极致</button><i>quality</i></div>
+      <div class="qual"><b>画</b><button type="button" class="qo" data-q="low" aria-pressed="false">流畅</button><button type="button" class="qo" data-q="med" aria-pressed="false">均衡</button><button type="button" class="qo" data-q="high" aria-pressed="false">极致</button><i title="光影立即调整；贴图精度在下次进入地图时应用">贴图下次进入生效</i></div>
       <div class="ctl">${CONTROLS.map(([k, zh, en]) => `<kbd>${k}</kbd><span>${zh}<i>${en}</i></span>`).join('')}</div>
     </div>
   </div>

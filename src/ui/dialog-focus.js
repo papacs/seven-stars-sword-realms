@@ -12,8 +12,11 @@ export function cycleDialogFocus(event, dialog) {
 }
 
 export function restoreDialogFocus(previous, fallback) {
+  const closingFocus = document.activeElement;
   requestAnimationFrame(() => {
-    const target = [previous, fallback].find(field => field?.isConnected && field !== document.body && !field.closest('[hidden]') && field.getClientRects().length);
+    // A new dialog or a user action can move focus while the old panel is closing.
+    if (document.activeElement !== closingFocus && document.activeElement !== document.body) return;
+    const target = [previous, fallback].find(field => field?.isConnected && field !== document.body && !field.closest('[hidden],[inert]') && field.getClientRects().length);
     target?.focus({ preventScroll: true });
   });
 }

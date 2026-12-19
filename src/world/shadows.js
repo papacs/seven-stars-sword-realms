@@ -28,9 +28,9 @@ function configure(light, size, half, near, far, bias, normalBias, radius) {
   light.layers.enableAll();
 }
 
-export function createShadows(app, { quality = 'high' } = {}) {
+export function createShadows(app, { quality = app.quality?.name ?? 'high' } = {}) {
   const { renderer, scene } = app;
-  const lowQ = quality === 'low' || quality === 'medium';
+  const lowQ = quality === 'low' || quality === 'med' || quality === 'medium';
   const far = { size: lowQ ? 2048 : 4096, half: 150, dist: 300 };
   const near = { size: lowQ ? 1024 : 2048, half: 20, dist: 70 };
 
@@ -119,6 +119,18 @@ export function createShadows(app, { quality = 'high' } = {}) {
 
   return {
     sunFar, sunNear, camActors, camWorld, stats: state,
+    setQuality(name) {
+      const low = name === 'low' || name === 'med' || name === 'medium';
+      const farSize = low ? 2048 : 4096, nearSize = low ? 1024 : 2048;
+      if (far.size === farSize && near.size === nearSize) return;
+      far.size = farSize; near.size = nearSize;
+      for (const [light, size] of [[sunFar, farSize], [sunNear, nearSize]]) {
+        light.shadow.mapSize.set(size, size);
+        light.shadow.map?.setSize(size, size);
+        light.shadow.mapPass?.setSize(size, size);
+      }
+      state.farDirty = true;
+    },
     setFocus(v) { state.focus.copy(v); state.hasFocus = true; },
     refresh() { state.farDirty = true; },
     /** Per frame (env.update): follow the sun and the camera; decide whether the far map is stale. */

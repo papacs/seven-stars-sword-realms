@@ -51,6 +51,8 @@ export class Combat {
 
   // ------------------------------------------------------------------------------------------ per frame
   update(dt, rawDt) {
+    // Do not resolve a strike twice or emit the end of a grass cut on a frozen frame.
+    if (dt <= 0) return;
     const g = this.game, P = g.player;
     if (P.alive || P.strike) this._strike(P, g.enemies, dt);
     const victims = this._victims ??= [P];
@@ -227,6 +229,8 @@ export class Combat {
       return;
     }
     const staggered = e.state === 'stagger';
+    // Contact with a shield or a guard doesn't count as a connected cut for the assisted chain.
+    if (s.kind === 'light' || s.kind === 'thrust') s.landed = true;
     const counter = s.kind !== 'special' && this.confirmCounter(P, s, e, point);
     const damage = s.damage * (counter ? 1.35 : 1) * (staggered ? (e.boss ? 1.2 : 1.5) : 1) * (e.boss && s.kind === 'special' ? 0.5 : 1);
     // which side the edge came from (his right = +1) and whether it took him high: they pick the reaction

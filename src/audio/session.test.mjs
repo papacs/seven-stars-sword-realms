@@ -122,3 +122,32 @@ test('scheduled footsteps preserve the forty millisecond lead for offline or fut
   assert.equal(ctx.calls.filter(([kind]) => kind === 'start').at(-1)[1], 2.96);
   assert.ok(ctx.calls.some(([kind, at, value]) => kind === 'param' && at === 2.96 && value === 0));
 });
+
+test('rapid group impacts share a hit graph and still announce the first kill', () => {
+  const ctx = schedulingContext(), E = createEngine(ctx);
+  const d = createDirector(E, {}, {}, {}, { voices: false });
+  const starts = () => ctx.calls.filter(([kind]) => kind === 'start').length;
+  d.handle('enemy:hit', { damage: 22 }, 1);
+  const one = starts();
+  assert.ok(one > 0);
+  d.handle('enemy:hit', { damage: 22 }, 1.01);
+  assert.equal(starts(), one);
+  d.handle('enemy:hit', { damage: 22, kill: true }, 1.02);
+  const kill = starts();
+  assert.ok(kill > one);
+  d.handle('enemy:hit', { damage: 22, kill: true }, 1.025);
+  assert.equal(starts(), kill);
+  d.handle('enemy:hit', { damage: 22 }, 1.12);
+  assert.ok(starts() > kill);
+});
+
+test('connected cuts rise in pitch and a counter adds an answering fifth', () => {
+  const ctx = schedulingContext(), E = createEngine(ctx);
+  const d = createDirector(E, {}, {}, {}, { voices: false });
+  const scheduled = (t, frequency) => ctx.calls.some(([kind, at, value]) =>
+    kind === 'param' && Math.abs(t - at) < 1e-6 && Math.abs(value - frequency) < 1e-4);
+  for (const combo of [1, 2, 3]) d.handle('enemy:hit', { combo }, combo);
+  assert.ok(!scheduled(1.012, 880) && scheduled(2.012, 880) && scheduled(3.012, 987.77));
+  d.handle('enemy:hit', { counter: true }, 3.01);
+  assert.ok(scheduled(3.022, 1174.66) && scheduled(3.06, 1174.66 * 1.5));
+});

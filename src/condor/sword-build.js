@@ -17,6 +17,7 @@ export class SwordBuild {
     this._random = mulberry32(this.seed);
     this.levels = new Map();
     this.claimed = new Set();
+    this.choices = [];
     this.pending = null;
     return this;
   }
@@ -40,8 +41,17 @@ export class SwordBuild {
     if (!this.pending?.ids.includes(id) || this.level(id) >= 2) return false;
     this.levels.set(id, this.level(id) + 1);
     this.claimed.add(this.pending.wave);
+    this.choices.push(id);
     this.pending = null;
     return true;
+  }
+  // Only the seed and ordered picks are needed to reconstruct every draw, including a deferred one.
+  replay(level, seed, choices) {
+    this.reset(seed);
+    return choices.every((id, i) => {
+      this.offer(`${level}:${i + 1}`);
+      return this.choose(id);
+    });
   }
   snapshot() {
     return { levels: Object.fromEntries(this.levels), claimed: [...this.claimed],

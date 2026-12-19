@@ -51,7 +51,14 @@ export function createSwordProgression(app, game, root) {
     if (waiting.size) ui.show(cards()); else close();
     return true;
   }
-  game.progression = { build, open, close, get isOpen() { return opened; }, get pendingCount() { return waiting.size; } };
+  function restore({ seed, choices }, earned) {
+    build.replay(LEVEL.id, seed, choices);
+    waiting.clear();
+    for (let i = choices.length + 1; i <= earned; i++) waiting.add(`${LEVEL.id}:${i}`);
+    cards(); render();
+    autoOpen = 0;
+  }
+  game.progression = { build, open, close, restore, get isOpen() { return opened; }, get pendingCount() { return waiting.size; } };
   bus.on('wave:clear', p => {
     // No post-boss choice: every reward should have another encounter in which to matter.
     if (p.index >= LEVEL.waves.length) { autoOpen = 0; return; }

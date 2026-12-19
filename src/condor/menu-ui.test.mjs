@@ -39,6 +39,7 @@ test('real menus keep keyboard focus visible and touch interruptions preserve in
       } else if (path === '/style.css') { contentType = 'text/css'; body = source('./chapter.css'); }
       else if (path === '/progression-style.css') { contentType = 'text/css'; body = source('./progression-ui.css'); }
       else if (path === '/src/condor/sandbox.js') body = source('./sandbox.js');
+      else if (path === '/src/condor/sword-manual.js') body = source('./sword-manual.js');
       else if (path === '/src/condor/sound-panel.js') body = source('./sound-panel.js');
       else if (path === '/src/condor/progression-ui.js') body = source('./progression-ui.js');
       else if (path === '/src/condor/sword-build.js') body = source('./sword-build.js');
@@ -111,6 +112,18 @@ test('real menus keep keyboard focus visible and touch interruptions preserve in
       const game = { input, player, clearInput() { input.clear(); player.clearQueuedInput(); } };
       const controls = createTouchControls({ params: new URLSearchParams('touch=1'), add(){}, remove(){} }, { game, hud: { el: root } });
       controls.update(1 / 60, 0);
+      const chapterRoot = document.querySelector('#condor');
+      const story = document.createElement('section'), compact = document.createElement('div');
+      story.className = 'cdialog'; story.hidden = true; story.innerHTML = '<button>继续</button>';
+      compact.className = 'ccombat'; chapterRoot.append(story, compact);
+      const chrome = () => [root.querySelector('.tb'), root.querySelector('.stick'), root.querySelector('.tp'), compact, story.querySelector('button'), root.querySelector('.wxrot')]
+        .map(el => getComputedStyle(el).visibility);
+      story.hidden = false; const dialogueChrome = chrome();
+      story.hidden = true; document.body.classList.add('condor-dialogue');
+      const otherModalChrome = chrome().slice(0, 4);
+      document.body.classList.remove('condor-dialogue');
+      const restoredChrome = chrome().slice(0, 4);
+      story.remove(); compact.remove();
       function point(selector, type, id, x = 100, y = 250) {
         root.querySelector(selector).dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true }));
         input.update(1 / 60);
@@ -150,8 +163,11 @@ test('real menus keep keyboard focus visible and touch interruptions preserve in
       bus.emit('chapter:modal', { open: true }); input.update(1 / 60);
       const modal = { pointers: input.touch.n, pressed: !!root.querySelector('.tb.on, .stick.live'), moving: input.move.lengthSq() > 0, light: input.b.light.down };
       controls.dispose(); input.dispose(); root.remove();
-      return { cancelled, hybrid, lostCapture, deliberateRelease, blurred, resumed, modal };
+      return { cancelled, hybrid, lostCapture, deliberateRelease, blurred, resumed, modal, dialogueChrome, otherModalChrome, restoredChrome };
     });
+    assert.deepEqual(touch.dialogueChrome, ['hidden', 'hidden', 'visible', 'hidden', 'visible', 'hidden'], 'story text must hide combat controls and the rotate hint while keeping pause and dialogue controls visible');
+    assert.deepEqual(touch.otherModalChrome, ['visible', 'visible', 'visible', 'visible'], 'settings/manual modal state must not trigger the story-only chrome selector');
+    assert.deepEqual(touch.restoredChrome, ['visible', 'visible', 'visible', 'visible'], 'closing story dialogue must restore combat chrome');
     assert.deepEqual(touch.cancelled, { state: 'loco', moving: true, block: true, light: false, pointers: 2 }, 'cancelled charge must not fire or release the other fingers');
     assert.deepEqual(touch.hybrid, ['charge', 'charge', 'charge', 'charge'], 'keyboard, gamepad, virtual light and heavy inputs retain their held charge');
     assert.equal(touch.lostCapture, 'loco');

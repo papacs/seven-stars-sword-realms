@@ -71,7 +71,14 @@ test('pause actions, quality and realm selection work through real keyboard inpu
     await page.waitForFunction(() => window.ready);
     assert.equal(await page.evaluate(() => sessionStorage.getItem('starts')), '0', 'activating a realm link must not start the departing game');
     const controls = page.locator('[data-act="controls"]');
-    await controls.focus(); await page.keyboard.press('Enter');
+    await controls.evaluate(async button => {
+      window.hud.setState('playing');
+      window.hud.setState('paused');
+      button.focus();
+      await new Promise(requestAnimationFrame);
+    });
+    assert.equal(await controls.evaluate(el => el === document.activeElement), true, 'opening the menu must not steal an early selection');
+    await page.keyboard.press('Enter');
     assert.equal(await page.locator('.pause').evaluate(el => el.classList.contains('show-ctl')), true, 'Enter must activate the native controls button');
     assert.deepEqual(await page.evaluate(() => window.checkInput()), { start: false, lock: false, dodge: false });
     await page.setViewportSize({ width: 844, height: 390 });

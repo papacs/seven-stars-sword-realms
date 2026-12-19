@@ -117,7 +117,8 @@ export function createEnvironment(app, { mood, drift } = {}) {
   const cloudShadowK = Number.isFinite(qCS) ? qCS : 1;
 
   // ---- lights (order matters: the two shadow casters first → indices 0 and 1 in the light loop) ----
-  const shadows = createShadows(app, { quality: params?.get?.('quality') || 'high' });
+  const shadows = createShadows(app, { quality: params?.get?.('quality') || app.quality?.name || 'high' });
+  app.shadows = shadows;
   const { sunFar, sunNear } = shadows;
   scene.add(sunFar, sunFar.target, sunNear, sunNear.target);
   const fill = new THREE.DirectionalLight(new THREE.Color(0.62, 0.60, 0.58), 0.42);
@@ -239,7 +240,7 @@ export function createEnvironment(app, { mood, drift } = {}) {
     if (pp && env.writePost) { pp.exposure = K.exp * EXPOSURE_TRIM * (env.exposureMul ?? 1); pp.bloom = K.bloom; pp.vol = K.vol; pp.warm = K.warm; }
   }
 
-  // Re-capture the env cube only when the sky changed by > 0.5% (every 12 frames at most during transitions).
+  // Apply level overrides before the first visible frame; later transitions capture at most every 12 frames.
   function maybeCapture(force) {
     let i = 0;
     const put = (v) => { sig[i++] = v; };
@@ -249,7 +250,7 @@ export function createEnvironment(app, { mood, drift } = {}) {
     put(G.uNight.value); put(G.uStorm.value); put(G.uFlash.value);
     let changed = force;
     for (let j = 0; j < i && !changed; j++) if (Math.abs(sig[j] - lastSig[j]) > 0.005 * Math.max(Math.abs(lastSig[j]), 0.05)) changed = true;
-    if (!changed || (!force && st.frame - st.capFrame < 12)) return;
+    if (!changed || (!force && st.frame !== 1 && st.frame - st.capFrame < 12)) return;
     lastSig.set(sig);
     st.capFrame = st.frame;
     cubeCam.update(renderer, envScene);
@@ -276,7 +277,11 @@ export function createEnvironment(app, { mood, drift } = {}) {
     get timeOfDay() { return 17.6 + (st.u - 0.7) / 0.052; },
     setShadowFocus(v) { shadows.setFocus(v); },
     refreshShadows() { shadows.refresh(); },
-    setStorm(k, seconds = 3) { Object.assign(st, { stormFrom: st.storm, stormTo: Math.min(Math.max(k, 0), 1), stormT: 0, stormDur: Math.max(seconds, 1e-3) }); },
+    setStorm(k, seconds = 3) {
+      k = Math.min(Math.max(k, 0), 1);
+      if (seconds <= 0) { st.storm = k; st.stormDur = 0; return; }
+      Object.assign(st, { stormFrom: st.storm, stormTo: k, stormT: 0, stormDur: seconds });
+    },
     lightning(dir) {
       if (dir) st.flashDir.copy(dir).normalize();
       else { const cam = app.camera; cam.getWorldDirection(tmp); tmp.y = 0; tmp.normalize().applyAxisAngle(THREE.Object3D.DEFAULT_UP, (Math.random() - 0.5) * 0.8); st.flashDir.set(tmp.x, 0.42, tmp.z).normalize(); }

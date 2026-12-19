@@ -75,12 +75,16 @@ export class AOPass {
   get texture() { return this.rtA.texture; }
   setSize(w, h) { this.rtA.setSize(w, h); this.rtB.setSize(w, h); this.w = w; this.h = h; }
 
-  render(renderer, frame, copyTex) {
+  prepare() {
     if (this._samples !== this.samples) {
       this.mat?.dispose();
       this._samples = this.samples;
       this.mat = postMaterial({ name: 'ssao', fragmentShader: AO_FRAG, uniforms: this.uniforms, defines: { SAMPLES: this.samples | 0 } });
     }
+  }
+
+  render(renderer, frame, copyTex) {
+    this.prepare();
     const u = this.uniforms;
     u.tCopy.value = copyTex; u.uProj.value.copy(frame.proj); u.uInvProj.value.copy(frame.invProj);
     u.uTexel.value.set(1 / this.w, 1 / this.h); u.uFrame.value = frame.index;

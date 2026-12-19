@@ -42,6 +42,7 @@ export function applyQuality(app, name, { grass = null } = {}) {
   }
   const g = grass ?? app.grass;
   if (g) g.setDensity(Q.grass);
+  app.shadows?.setQuality(name);
   try { localStorage.setItem('wx.quality', name); } catch { /* ignore */ }
   bus.emit('quality', { name });
   return Q;

@@ -1,0 +1,132 @@
+/* Keep the live landscape visible through the chart. The left column flows as
+   one block, so changing fonts or loading a save never overlaps the actions. */
+.wx .sword-title {
+  --gutter: max(8.3vw, env(safe-area-inset-left));
+  --gold: #ecce91;
+  --mist: #c0cec8;
+}
+.wx .sword-title .shade {
+  background: linear-gradient(90deg,#04131cf5,#061822db 34%,#0c202855 70%,#07162161),
+              linear-gradient(0deg,#04131bf5,transparent 55%,#10182026);
+}
+.wx .sword-title [hidden], .wx .sword-title .col>.seal,
+.wx .sword-title .en i, .wx .sword-title .go .ln { display:none }
+.ctitle-brand, .ctitle-body, .ctitle-foot { position:absolute; left:var(--gutter) }
+.ctitle-brand { top:7%; display:flex; gap:16px; align-items:center }
+.ctitle-brand b {
+  writing-mode:vertical-rl; padding:4px 6px 2px; border:1px solid #cc8764;
+  font:19px/1 var(--f-brush); color:#df9876; letter-spacing:2px; transform:rotate(-3deg);
+}
+.ctitle-brand span { color:var(--mist); font-size:12px; letter-spacing:4px }
+.ctitle-body { top:17%; bottom:15%; display:flex; flex-direction:column; justify-content:center; align-items:flex-start }
+.wx .sword-title :is(.col,.en,.tt,.tg,.go,.go div.t) {
+  position:static; transform:none; writing-mode:horizontal-tb; opacity:1; animation:none!important;
+}
+.wx .sword-title .en b { font:11px/1.4 Georgia,serif; letter-spacing:4px; color:var(--gold) }
+.wx .sword-title .col { flex-direction:column; gap:1.6vh; margin:3.2vh 0 4.4vh }
+.wx .sword-title .tt {
+  margin-left:-.06em; font-size:min(8vw,14vh,126px); letter-spacing:.1em; line-height:1.17;
+  filter:none; mask:none; -webkit-mask:none; color:#f5e7c6; text-shadow:0 3px 40px #d0ba7c26;
+}
+.wx .sword-title .tg { margin:0; font-size:clamp(13px,1.05vw,17px); letter-spacing:.28em; color:#d1dbce }
+.ctitle-note { display:grid; grid-template-columns:auto auto; gap:clamp(9px,1.55vh,17px) 26px; align-items:center }
+.ctitle-note span { font-size:12px; letter-spacing:2px; color:#d5b57d }
+.ctitle-note b { font-size:14px; font-weight:400; letter-spacing:2px; color:var(--mist) }
+.ctitle-save { border-left:1px solid #d9b87899; padding:3px 0 4px 18px; letter-spacing:2px }
+.ctitle-save small { font-size:11px; color:var(--gold); letter-spacing:4px }
+.ctitle-save strong { display:block; font-size:22px; font-weight:500; letter-spacing:4px; color:#f4e4bf; margin:7px 0 10px }
+.ctitle-save span { font-size:13px; color:var(--mist); letter-spacing:1px }
+.ctitle-actions { display:flex; align-items:center; gap:24px; margin-top:5.4vh }
+.wx .sword-title .ctitle-actions .go {
+  position:static; justify-content:center; pointer-events:auto; cursor:pointer;
+  padding:15px 24px; min-width:205px; gap:0;
+  background:linear-gradient(105deg,#d8bb7e33,#bb97480f); border:1px solid #d5b87f99;
+}
+.wx .sword-title .go div.t b { font-size:20px; letter-spacing:.4em; padding-left:.4em; color:#ffe6af }
+.wx .sword-title .go div.t i { font:11px/1.2 Georgia,serif; letter-spacing:2px; padding-left:2px; color:#c6cfbe }
+.wx .sword-title button { pointer-events:auto; cursor:pointer; font:14px var(--f-serif); letter-spacing:2px; color:#c7d5ce; background:none; border:1px solid transparent; padding:14px }
+.wx .sword-title button:focus-visible { outline:2px solid var(--gold); outline-offset:3px }
+.wx .sword-title .go:hover, .wx .sword-title button:hover { color:#fff1cd; border-color:#edcc92; background-color:#dcb55e24 }
+.wx .sword-title .ctitle-confirm { pointer-events:auto; max-width:min(90vw,430px); padding:clamp(18px,4vw,34px); border:1px solid #d6b87e8c; color:#f4e2bd; background:#091b22 }
+.ctitle-confirm::backdrop { background:#031119bf }
+.ctitle-confirm h2 { font-size:23px; letter-spacing:4px; margin:0 0 14px }
+.ctitle-confirm p { font-size:14px; line-height:1.9; color:#c5d2cd; margin:0 0 24px }
+.ctitle-confirm button+button { margin-left:12px; color:var(--gold) }
+
+.ctitle-chart { position:absolute; width:min(41vw,59vh); aspect-ratio:1; right:6%; top:13%; color:#e7d6ad; text-shadow:0 1px 8px #000 }
+.ctitle-chart svg { width:100%; height:100%; stroke:#d3bc8a70; stroke-width:1; background:radial-gradient(circle,#0a202934 0 58%,transparent 62%) }
+.ctitle-chart .dipper { stroke:#ecd196bf; stroke-width:1.3 }
+.ctitle-chart .star { fill:#ffe7b7; stroke:#fff4d7; filter:drop-shadow(0 0 8px #ffcb66) }
+.ctitle-chart .spark { fill:#ffefc9; stroke:none; opacity:.85 }
+.ctitle-chart .halo { stroke:#f6d49199; animation:condor-star 4s ease-in-out infinite; animation-delay:calc(var(--i)*-.45s) }
+.chart-north,.ctitle-chart>small { position:absolute; left:0; width:100%; text-align:center; font-size:11px; letter-spacing:5px }
+.chart-north { top:0 }
+.ctitle-chart>small { bottom:0 }
+.chart-verse { position:absolute; left:16%; top:50%; font-size:12px; letter-spacing:4px; line-height:2.4; color:#d4decf }
+.ctitle-realms { position:absolute; right:7%; bottom:18%; display:flex; gap:clamp(12px,1.8vw,32px); align-items:center; pointer-events:auto }
+.ctitle-realms a { color:#c7d3cb; text-decoration:none; font-size:clamp(11px,.9vw,14px); letter-spacing:1px; padding:14px 0; white-space:nowrap; border-bottom:1px solid transparent }
+.ctitle-realms a[aria-current], .ctitle-realms a:hover { color:#ffdfa3; border-color:#d6b67c }
+.ctitle-foot { right:7%; bottom:6%; display:flex; justify-content:space-between; border-top:1px solid #c2bc8b38; padding-top:16px; font-size:11px; letter-spacing:1px; color:#b1c2bc }
+.ctitle-foot span { color:#c3ae7c }
+.csave-status { margin-left:14px; letter-spacing:1px; color:#addcc8 }
+.wx .sword-title .ctitle-note span:first-child { color:#ead29e }
+.wx.touch.portrait[data-state=title] .wxrot { top:6%; left:auto; right:6%; color:#e6ce9f }
+.wx.touch.portrait[data-state=title] .wxrot :is(.ph,em) { display:none }
+.wx.touch.portrait[data-state=title] .wxrot b { font-size:14px; letter-spacing:2px }
+
+@media (max-width:940px) {
+  .wx .sword-title { --gutter:max(6vw, env(safe-area-inset-left)) }
+  .ctitle-realms { right:5%; gap:13px }
+  .ctitle-realms a { letter-spacing:0 }
+  .ctitle-actions { gap:12px }
+  .wx .sword-title .ctitle-actions .go { min-width:165px; padding:13px 16px }
+  .ctitle-note b { font-size:13px }
+  .chart-verse { font-size:10px; letter-spacing:2px }
+}
+@media (max-width:740px) and (min-height:521px) {
+  .ctitle-chart { right:-27%; width:95vw; top:14%; opacity:.25 }
+  .chart-verse,.ctitle-chart>small,.ctitle-foot span { display:none }
+  .ctitle-body { top:15%; bottom:23% }
+  .wx .sword-title .en b { font-size:9px; letter-spacing:2px }
+  .wx .sword-title .tt { font-size:min(16vw,10.5vh) }
+  .wx .sword-title .tg { font-size:12px; letter-spacing:2px }
+  .ctitle-note { column-gap:14px }
+  .ctitle-note b,.ctitle-save span { font-size:12px; letter-spacing:1px }
+  .ctitle-realms { left:var(--gutter); right:var(--gutter); bottom:12%; justify-content:space-between; gap:0 }
+  .ctitle-realms a { font-size:min(3.1vw,13px) }
+  .ctitle-foot { font-size:10px; letter-spacing:0 }
+}
+@media (max-height:650px) {
+  .ctitle-brand { top:5% }
+  .ctitle-brand b { font-size:14px }
+  .ctitle-brand span { font-size:10px }
+  .ctitle-body { top:14% }
+  .wx .sword-title .col { gap:1vh; margin:2vh 0 3vh }
+  .ctitle-actions { margin-top:3.5vh }
+  .ctitle-foot { padding-top:9px; bottom:5% }
+  .ctitle-note { row-gap:7px }
+}
+@media (max-height:520px) {
+  .wx .sword-title { --gutter:max(6vw, env(safe-area-inset-left)) }
+  .ctitle-body { top:17%; bottom:8% }
+  .wx .sword-title .en b { font-size:9px; letter-spacing:3px }
+  .wx .sword-title .tt { font-size:min(8.5vw,15vh) }
+  .wx .sword-title .tg { font-size:11px; letter-spacing:2px }
+  .ctitle-chart { top:6%; width:58vh; right:12%; opacity:.8 }
+  .chart-verse,.ctitle-chart>small,.ctitle-foot { display:none }
+  .ctitle-actions { gap:8px }
+  .wx .sword-title .ctitle-actions .go { min-width:150px; padding:11px 14px }
+  .wx .sword-title .go div.t b { font-size:16px }
+  .wx .sword-title .go div.t i { display:none }
+  .wx .sword-title button { font-size:12px; padding:12px 9px }
+  .ctitle-realms { bottom:9%; right:5%; gap:1.5vw }
+  .ctitle-realms a { font-size:min(1.65vw,12px); letter-spacing:0 }
+  .ctitle-note { row-gap:5px; column-gap:16px }
+  .ctitle-note span,.ctitle-note b,.ctitle-save span { font-size:11px; letter-spacing:1px }
+  .ctitle-save strong { font-size:17px; margin:3px 0 }
+}
+@media (max-height:340px) {
+  .wx .sword-title .en, .ctitle-note { display:none }
+  .ctitle-body { bottom:4% }
+}
+@media (prefers-reduced-motion:reduce) { .wx .sword-title .go:hover { transform:none } }

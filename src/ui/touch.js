@@ -7,7 +7,8 @@
 //   · stick: lands wherever the left thumb goes down (left 40 %), rests faintly bottom-left; analog move, pushed past
 //     the rim = sprint (疾)
 //   · look: drag anywhere on the right side that is not a button
-//   · 斩 light (hold = heavy charge; the glyph turns 劈) · 闪 dodge · 格 block (tap at impact = parry) · 气 sword-qi
+//   · 斩 light (hold = assisted chain or heavy charge) · 闪 dodge (also slide here from 斩 / 格)
+//   · 格 block (tap at impact = parry) · 气 sword-qi
 //     (the ring fills with focus, gold when ready) · 锁 lock-on · 剑 draw/sheathe · ‖ pause
 //   · portrait: a brush note to turn the phone (横屏游玩更佳); play still works
 //   · the screens stay tap-driven by the HUD (title, pause menu, endings); here only their words change
@@ -30,11 +31,11 @@ const STICK_R = 54;                                // ring radius (px at u = 1);
 const DEAD = 0.14, SPRINT_ON = 1.12, SPRINT_OFF = 0.96, FOLLOW = 1.45;
 
 // the in-game hint and the pause menu's 招式 list, for thumbs
-const HINT = [['LEFT DRAG', '行', 'move · past the rim 疾 sprint'], ['RIGHT DRAG', '顾', 'look'], ['HOLD 斩', '劈', 'heavy'], ['TAP 格 AT IMPACT', '破', 'parry']];
+const HINT = [['左侧拖动', '移动', 'move'], ['右侧拖动', '转向', 'look'], ['点「斩」', '出剑', 'strike'], ['落剑时点「格」', '招架', 'parry']];
 const CONTROLS = [
-  ['LEFT DRAG', '行', 'move'], ['PAST THE RIM', '疾', 'sprint'], ['RIGHT DRAG', '顾', 'look'], ['TAP 斩', '斩', 'strike'],
-  ['HOLD 斩', '劈', 'heavy'], ['HOLD 格', '格', 'block · parry at impact'], ['闪', '闪', 'dodge'], ['锁', '锁', 'lock on'],
-  ['气', '气', 'sword qi'], ['剑', '剑', 'draw · sheathe'], ['‖', '歇', 'pause'],
+  ['左侧拖动', '移动', 'move'], ['推过外圈', '疾行', 'sprint'], ['右侧拖动', '转向', 'look'], ['连点斩', '连剑', 'strike'],
+  ['长按格', '防守', 'guard'], ['落剑时点格', '招架', 'parry'], ['闪', '闪避', 'dodge'], ['锁', '锁敌', 'lock on'],
+  ['斩 / 格 → 闪', '滑动闪避', 'slide'], ['气', '满气剑境', 'sword qi'], ['剑', '拔剑 / 收剑', 'draw'], ['‖', '暂停', 'pause'],
 ];
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -107,7 +108,8 @@ export function createTouchControls(app, { game, hud } = {}) {
     const cx = W - sa.r - m - SIZE.main * u / 2, cy = H - sa.b - m - SIZE.main * u / 2;
     for (const B of buttons) {
       const d = SIZE[B.k] * u, r = RING[B.ring ?? 0] * u, a = (B.ang ?? 0) * Math.PI / 180;
-      box(B.el, cx + Math.cos(a) * r, cy + Math.sin(a) * r, d);
+      B.x = cx + Math.cos(a) * r; B.y = cy + Math.sin(a) * r;
+      box(B.el, B.x, B.y, d);
     }
     const pd = 42 * u;
     box(pauseBtn, W - sa.r - 14 * u - pd / 2, sa.t + 12 * u + pd / 2, pd);
@@ -123,9 +125,11 @@ export function createTouchControls(app, { game, hud } = {}) {
     // the HUD on touch: vitals up in the top-left, sized to leave the boss bar the centre; the hint beneath them
     const vs = clamp(0.62 * u, 0.55, 0.8), fs = 84 * vs;
     const bossW = portrait ? W * 0.84 : clamp(W * 0.36, 220, 480);
-    const avail = portrait ? W - sa.l - sa.r - 40 : (W - bossW) / 2 - 16 - sa.l - 12;
+    const avail = portrait ? W - sa.l - sa.r - 40 - pd : (W - bossW) / 2 - 16 - sa.l - 12;
     const rs = root.style;
-    rs.setProperty('--tvs', vs.toFixed(3)); rs.setProperty('--tvh', `${fs.toFixed(1)}px`);
+    rs.setProperty('--tvs', vs.toFixed(3));
+    // The chapter objective and the health bar live in sibling HUD roots.
+    document.documentElement.style.setProperty('--tvh', `${fs.toFixed(1)}px`);
     rs.setProperty('--thw', `${clamp(avail - fs - 10, 120, 300 * u).toFixed(1)}px`); rs.setProperty('--tbw', `${bossW.toFixed(1)}px`);
   }
   function box(el, x, y, d) {
@@ -134,7 +138,13 @@ export function createTouchControls(app, { game, hud } = {}) {
     s.width = s.height = `${d.toFixed(1)}px`;
     s.setProperty('--d', `${d.toFixed(1)}px`);
   }
-  function placeStick(x, y) { stick.style.transform = `translate3d(${(x - S.R).toFixed(1)}px,${(y - S.R).toFixed(1)}px,0)`; }
+  function placeStick(x, y) {
+    // Keep the ink visible near the bezel without turning that visual offset into a movement command.
+    const R = S.R, sa = S.sa;
+    x = clamp(x, sa.l + R + 6, S.W - sa.r - R - 6);
+    y = clamp(y, sa.t + R + 6, S.H - sa.b - R - 6);
+    stick.style.transform = `translate3d(${(x - R).toFixed(1)}px,${(y - R).toFixed(1)}px,0)`;
+  }
   function placeKnob(x, y) { knob.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`; }
 
   // ---------------------------------------------------------------- stick
@@ -174,9 +184,7 @@ export function createTouchControls(app, { game, hud } = {}) {
     if (S.id !== null) return;
     S.id = e.pointerId; pointers.add(e.pointerId); count();
     try { zl.setPointerCapture(e.pointerId); } catch { /* synthetic event */ }
-    const R = S.R, sa = S.sa;
-    S.bx = clamp(e.clientX, sa.l + R + 6, S.W - R - 6);
-    S.by = clamp(e.clientY, sa.t + R + 6, S.H - sa.b - R - 6);
+    S.bx = e.clientX; S.by = e.clientY;
     stick.classList.add('live');
     placeStick(S.bx, S.by);
     stickMove(e.clientX, e.clientY);
@@ -196,16 +204,23 @@ export function createTouchControls(app, { game, hud } = {}) {
     if (e.pointerId !== S.look) return;
     const dx = e.clientX - S.lx, dy = e.clientY - S.ly;
     S.lx = e.clientX; S.ly = e.clientY;
-    if (dx || dy) T.look(dx * S.k, dy * S.k * 0.8);   // the mouse's sense: drag right looks right, drag up looks up
+    const k = S.k * (T.sensitivity ?? 1);
+    if (dx || dy) T.look(dx * k, dy * k * 0.8);   // drag right looks right, drag up looks up
   });
 
   // ---------------------------------------------------------------- buttons
   const buzz = (ms) => { try { if (realTouch) navigator.vibrate?.(ms); } catch { /* not allowed */ } };
+  function bloom(B) {
+    B.flip = !B.flip;  // alternate keyframes so the bloom restarts without a reflow
+    B.el.classList.remove('p1', 'p2');
+    B.el.classList.add(B.flip ? 'p1' : 'p2');
+    buzz(B.k === 'main' ? 9 : 6);
+  }
   function release(B) {
     if (B.id === null) return;
     pointers.delete(B.id); count();
     B.id = null;
-    T.hold(B.a, false);
+    if (!B.slid) T.hold(B.a, false);
     B.el.classList.remove('on');
   }
   for (const B of buttons) {
@@ -213,13 +228,28 @@ export function createTouchControls(app, { game, hud } = {}) {
       e.preventDefault();
       if (B.id !== null) return;
       B.id = e.pointerId; pointers.add(e.pointerId); count();
+      B.startX = e.clientX; B.startY = e.clientY; B.slid = false;
       try { B.el.setPointerCapture(e.pointerId); } catch { /* synthetic event */ }
       T.hold(B.a, true);                              // held like the key: 斩 held = charge, 格 held = guard
-      B.flip = !B.flip;                               // alternate two keyframes: the ink bloom restarts without a reflow
-      B.el.classList.remove('p1', 'p2');
-      B.el.classList.add('on', B.flip ? 'p1' : 'p2');
-      buzz(B.k === 'main' ? 9 : 6);
+      B.el.classList.add('on');
+      bloom(B);
     });
+  }
+  for (const B of [btn.light, btn.block]) {
+    // Keep capture on the original button. A deliberate slide into the visible ring sends one
+    // dodge edge alongside the release, letting the player controller decide when to cancel.
+    const slide = (e) => {
+      const dodge = btn.dodge;
+      if (e.pointerId !== B.id || B.slid || dodge.id !== null) return;
+      if (Math.hypot(e.clientX - B.startX, e.clientY - B.startY) < Math.max(22, 26 * S.u) ||
+          Math.hypot(e.clientX - dodge.x, e.clientY - dodge.y) > SIZE.mid * S.u / 2) return;
+      B.slid = true;
+      T.hold(B.a, false); B.el.classList.remove('on');
+      T.hold('dodge', true); T.hold('dodge', false);
+      bloom(dodge);
+    };
+    B.el.addEventListener('pointermove', slide);
+    B.el.addEventListener('pointerup', slide); // a quick flick can land between move samples
   }
   let tapFlip = false;
   pauseBtn.addEventListener('pointerdown', (e) => {
@@ -236,7 +266,7 @@ export function createTouchControls(app, { game, hud } = {}) {
     end();
     // Browser cancellation is not a deliberate release-to-strike. Other held sources still own their charge.
     const light = input.b.light, heavy = input.b.heavy;
-    if (el === btn.light.el && t !== 'pointerup' && game.player?.state === 'charge' &&
+    if (el === btn.light.el && !btn.light.slid && t !== 'pointerup' && game.player?.state === 'charge' &&
         !(light._raw || light._pad || light._vd || heavy.down || heavy._raw || heavy._pad || heavy._vd)) game.player.clearQueuedInput();
   });
 
@@ -294,18 +324,24 @@ export function createTouchControls(app, { game, hud } = {}) {
     const P = game.player;
     if (!P) return;
     const charge = P.state === 'charge';
+    const assist = game.easyCombat && (P.inCombat || P.autoTarget || game.director?.state === 'fight' || game.director?.state === 'intro');
+    const label = charge ? '松手出剑' : P.autoChain ? '连招中' : assist ? '长按连招' : '长按蓄力';
+    if (lightLabel.textContent !== label) lightLabel.textContent = label;
     if (charge !== flags.charge) {
       glyphMain.textContent = charge ? '劈' : '斩';
-      lightLabel.textContent = charge ? '松手出剑' : '长按蓄力';
+      btn.light.el.classList.toggle('recovering', charge);
     }
     flag('charge', charge, btn.light.el, 'charge');
-    btn.light.el.classList.toggle('recovering', charge);
-    if (charge) btn.light.el.style.setProperty('--recovery', Math.min(1, P.chargeT / .75));
+    const ready = charge && P.chargeReadyFx;
+    if (charge && !flags.ready) btn.light.el.style.setProperty('--recovery', Math.min(1, P.chargeT / .75));
+    if (ready && !flags.ready && btn.light.id !== null && !btn.light.slid) buzz(16);
+    flag('ready', ready, btn.light.el, 'full');
     const recovering = P.state === 'dodge' && P.clipT < (P.clipMeta?.cancel ?? .4);
-    if (recovering !== flags.recovering) {
-      flags.recovering = recovering; btn.dodge.el.classList.toggle('recovering', recovering);
-      dodgeLabel.textContent = recovering ? '收势中' : '闪避';
-    }
+    const slide = btn.dodge.id === null && (((charge || P.autoChain) && btn.light.id !== null && !btn.light.slid) ||
+      (P.state === 'block' && btn.block.id !== null && !btn.block.slid));
+    if (recovering !== flags.recovering || slide !== flags.slide) dodgeLabel.textContent = recovering ? '收势中' : slide ? '滑入闪避' : '闪避';
+    flag('recovering', recovering, btn.dodge.el, 'recovering');
+    flag('slide', slide, btn.dodge.el, 'slide');
     if (recovering) btn.dodge.el.style.setProperty('--recovery', Math.min(1, P.clipT / (P.clipMeta?.cancel ?? .4)));
     flag('guard', P.state === 'block' || P.state === 'parry', btn.block.el, 'act');
     flag('sheathed', !P.drawn, btn.draw.el, 'off');
@@ -332,6 +368,7 @@ export function createTouchControls(app, { game, hud } = {}) {
       layer.remove(); rot.remove();
       root.classList.remove('touch', 'portrait', 'rot-seen');
       document.documentElement.classList.remove('wx-touch');
+      document.documentElement.style.removeProperty('--tvh');
       T.enabled = false;
     },
   };
@@ -416,6 +453,9 @@ html.wx-touch, html.wx-touch body { -webkit-user-select: none; user-select: none
 /* states (after the kinds, so they win) */
 .wxt .tb .c-recovery{inset:1%;border-radius:50%;background:conic-gradient(from -90deg,#c7e8dc calc(var(--recovery,1)*100%),#c7e8dc10 0);mask:radial-gradient(transparent 65%,#000 68%,#000 70%,transparent 73%);opacity:0;transition:opacity .15s}
 .wxt .tb.recovering .c-recovery{opacity:.8}
+.wxt .tb.main.full .c-recovery{background:var(--gold);opacity:1}
+.wxt .tb.slide .r{background:#b2ead9;opacity:1}
+.wxt .tb.slide .c-btn-label{color:#b2ead9}
 .wxt .tb .c-btn-label{left:-20%;right:-20%;top:100%;text-align:center;font:9px/1.4 'Noto Serif SC',serif;letter-spacing:2px;color:#e1e1cc;text-shadow:0 1px 4px #000}
 .wxt .tb.recovering .c-btn-label{color:#b5cfca}
 .wxt .tb.on { transform: scale(.9); }
@@ -446,7 +486,7 @@ html.wx-touch, html.wx-touch body { -webkit-user-select: none; user-select: none
 .wx.touch .vitals { left: calc(env(safe-area-inset-left) + 12px); top: calc(env(safe-area-inset-top) + 8px); bottom: auto; --s: var(--tvs, .6); }
 .wx.touch .health { width: var(--thw, 220px); }
 .wx.touch .boss.play { width: var(--tbw, 300px); top: calc(env(safe-area-inset-top) + clamp(10px, 3vh, 40px)); }   /* the bar (the boss-wave banner is .boss too) */
-.wx.touch.portrait .boss.play { top: calc(env(safe-area-inset-top) + var(--tvh, 50px) + 34px); }
+.wx.touch.portrait .boss.play { top: calc(env(safe-area-inset-top) + var(--tvh, 50px) + 60px); }
 @media (max-height: 500px) { .wx.touch .banner.boss { top: 40%; } }   /* a short screen: the boss wave's title clears the boss bar */
 .wx.touch .hint { left: calc(env(safe-area-inset-left) + 22px); right: auto; top: calc(env(safe-area-inset-top) + var(--tvh, 50px) + 30px); bottom: auto;
   gap: 4px 10px; font-size: 12px; }

@@ -54,33 +54,43 @@ void main() {
 
 // ------------------------------------------------------------------------------------------ qi crescent
 const QI_VS = /* glsl */`
+#define WX_FOG_ADD
 ${ATMOS_GLSL}
-varying vec2 vUv; varying vec3 vWp;
-void main() { vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vWp = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`;
+varying vec2 vUv; varying vec3 vT; varying float vViewZ;
+void main() {
+  vUv = uv;
+  vec4 wp = modelMatrix * vec4(position, 1.0), mv = viewMatrix * wp;
+  vViewZ = -mv.z;
+  vT = wx_applyAtmosphereT(vec3(1.0), wp.xyz, 0.0);
+  gl_Position = projectionMatrix * mv;
+}`;
 const QI_FS = /* glsl */`
+#define WX_FOG_ADD
 ${ATMOS_GLSL}
 ${FX_COMMON}
 ${FX_FRAG}
 uniform float uAge, uLife, uTimeQ;
 uniform vec3 uTint;
 uniform float uTintMix;
-varying vec2 vUv; varying vec3 vWp;
+varying vec2 vUv; varying vec3 vT; varying float vViewZ;
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
 void main() {
   // u: along the arc (0..1), v: across (0 inner .. 1 outer edge)
   float along = sin(vUv.x * 3.14159);                         // tapered ends
-  float edge = smoothstep(0.0, 0.35, vUv.y) * (1.0 - smoothstep(0.55, 1.0, vUv.y));
-  float streak = n2(vec2(vUv.x * 14.0 - uTimeQ * 9.0, vUv.y * 3.0)) * 0.6 + 0.4;
-  float core = exp(-pow((vUv.y - 0.62) * 7.0, 2.0));
-  float k = along * (edge * streak * 0.8 + core * 1.4);
+  float edge = smoothstep(0.0, 0.35, vUv.y) * (1.0 - smoothstep(0.72, 1.0, vUv.y));
+  float noise = n2(vec2(vUv.x * 22.0 - uTimeQ * 7.0, vUv.y * 9.0));
+  float streak = 0.35 + 0.65 * noise;
+  float core = exp(-pow((vUv.y - 0.8) * 24.0, 2.0));
+  float echo = exp(-pow((vUv.y - 0.52) * 30.0, 2.0)) * 0.28;
   float life = 1.0 - smoothstep(0.55, 1.0, uAge / uLife);
   float born = smoothstep(0.0, 0.06, uAge);
-  vec3 tint = mix(uTint, vec3(1.0), core * 0.75 * uTintMix);
-  vec3 col = mix(fx_hotCore(), vec3(1.1), uTintMix) * tint * (2.2 + 5.0 * core) * k * life * born;
-  // ink-wash fringe: a darker, cooler rim on the trailing side
-  col = mix(col, col * vec3(0.6, 0.75, 1.0), 1.0 - vUv.y);
+  vec3 tint = mix(fx_hotCore(), uTint, uTintMix);
+  // A fine white edge, a coloured inner echo and a broken ink-wash tail.
+  vec3 col = mix(tint, vec3(1.0), 0.8) * core * 7.0;
+  col += tint * (edge * streak * 1.8 + echo * 3.0);
+  col *= along * life * born * fx_soft(vViewZ, 0.18) * vT;
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -131,13 +141,14 @@ export function createVFX(app, { interaction } = {}) {
   // ---- qi waves
   const qiGeo = crescentGeometry();
   const qiMaterial = () => fxMaterial({ vs: QI_VS, fs: QI_FS, additive: true, uniforms: { uAge: { value: 0 }, uLife: { value: 0.8 }, uTimeQ: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) }, uTintMix: { value: 0 } } });
-  // A permanent, invisible (fully faded, zero-size) crescent keeps the qi program compiled and alive: every wave
-  // creates and disposes its own material, and without a live user three would delete and re-link the program
-  // (a ~60 ms hitch on each special).
+  // Three.compile traverses invisible meshes. Keep the crescent program resident
+  // without submitting a dummy draw on every frame. A full fan uses three materials.
   const qiKeep = new THREE.Mesh(qiGeo, qiMaterial());
-  qiKeep.name = 'fx.qi.keep'; qiKeep.layers.set(1); qiKeep.frustumCulled = false; qiKeep.scale.setScalar(1e-4);
-  qiKeep.material.uniforms.uAge.value = 10; qiKeep.position.set(0, -1000, 0);
+  qiKeep.name = 'fx.qi.keep'; qiKeep.layers.set(1); qiKeep.visible = false;
+  qiKeep.material.forceSinglePass = true;
   app.scene.add(qiKeep);
+  const spare = [qiKeep.material];
+  const clippingVelocity = new THREE.Vector3();
   const waves = [];
 
   // arrows (archers): one shared mesh per flying arrow — shaft, iron head, three fletchings; points along +Z
@@ -191,7 +202,7 @@ export function createVFX(app, { interaction } = {}) {
       _d.copy(dir ?? _up); _d.y = 0; if (_d.lengthSq() < 1e-6) _d.set(1, 0, 0); _d.normalize();
       for (const p of points) {
         for (let k = 0; k < 6; k++) {
-          const v = new THREE.Vector3(_d.x * rr(1, 4) + rr(-0.8, 0.8), rr(1.2, 3.2), _d.z * rr(1, 4) + rr(-0.8, 0.8));
+          const v = clippingVelocity.set(_d.x * rr(1, 4) + rr(-0.8, 0.8), rr(1.2, 3.2), _d.z * rr(1, 4) + rr(-0.8, 0.8));
           spawnDebris(p, v, rr(1.4, 2.4), GRASS[(rnd() * GRASS.length) | 0], rr(0.006, 0.012), rr(0.07, 0.16), rr(6, 16));
         }
       }
@@ -214,37 +225,52 @@ export function createVFX(app, { interaction } = {}) {
     },
 
     qiWave(origin, dir, { color = null, width = 1, speed = 24, life = 0.8 } = {}) {
-      const mat = qiMaterial();
+      const mat = spare.pop() ?? qiMaterial();
+      mat.forceSinglePass = true;
+      mat.uniforms.uAge.value = mat.uniforms.uTimeQ.value = mat.uniforms.uTintMix.value = 0;
       if (color) { mat.uniforms.uTint.value.set(color); mat.uniforms.uTintMix.value = 1; }
       mat.uniforms.uLife.value = life;
       const mesh = new THREE.Mesh(qiGeo, mat);
       mesh.scale.x = width;
       mesh.layers.set(1); mesh.frustumCulled = false; mesh.renderOrder = 25;
       const f = new THREE.Vector3(dir.x, 0, dir.z).normalize();
+      const side = new THREE.Vector3(-f.z, 0, f.x).multiplyScalar(1.4 * width);
+      const clippingPos = new THREE.Vector3();
       mesh.position.copy(origin);
       mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), f);
       mesh.rotateZ(-0.35);                                    // slanted like the finishing cut
       app.scene.add(mesh);
-      const light = lamps.add({ pos: origin.clone(), color: [0.9, 0.85, 0.7], weight: 6 });
+      const light = lamps.add({ pos: origin, color: color ? mat.uniforms.uTint.value.toArray() : [0.9, 0.85, 0.7], weight: 6 });
       const w = {
         mesh, mat, light, age: 0, life, speed, dir: f, pos: mesh.position, dead: false, last: origin.clone(),
         update(dt) {
-          if (w.dead) return;
+          if (w.dead || dt <= 0) return;
+          const previousAge = w.age;
           w.age += dt;
           w.last.copy(mesh.position);
           mesh.position.addScaledVector(f, w.speed * dt);
           mat.uniforms.uAge.value = w.age; mat.uniforms.uTimeQ.value += dt;
           light.pos.copy(mesh.position); light.weight = 6 * (1 - w.age / w.life);
           // carve the grass under the crescent
-          const p = mesh.position, s = new THREE.Vector3(-f.z, 0, f.x).multiplyScalar(1.4);
+          const p = mesh.position, s = side;
           interaction?.cut?.(p.x - s.x, p.z - s.z, p.x + s.x, p.z + s.z, 0.8);
-          if ((w.age * 20 | 0) % 2 === 0) interaction?.slash?.(w.last.x - s.x, w.last.z - s.z, p.x + s.x, p.z + s.z, 1.2, 1);
-          if (rnd() < 0.5) vfx.clippings([p.clone().setY(heightAt(p.x, p.z) + 0.4)], f);
+          // Fixed simulation-time budgets keep high-refresh screens and hit-stop inexpensive.
+          const age = Math.min(w.age, w.life);
+          if (Math.floor(age * 20 + 1e-6) > Math.floor(previousAge * 20 + 1e-6)) {
+            interaction?.slash?.(w.last.x - s.x, w.last.z - s.z, p.x + s.x, p.z + s.z, 1.2, 1);
+          }
+          for (let i = Math.floor(previousAge * 30 + 1e-6); i < Math.floor(age * 30 + 1e-6); i++) {
+            clippingPos.copy(w.last).lerp(p, Math.min(1, ((i + 1) / 30 - previousAge) / dt));
+            clippingPos.y = heightAt(clippingPos.x, clippingPos.z) + 0.4;
+            vfx.clippings([clippingPos], f);
+          }
           if (w.age >= w.life) w.dispose();
         },
         dispose() {
           if (w.dead) return;
-          w.dead = true; mesh.removeFromParent(); mat.dispose(); light.remove();
+          w.dead = true; mesh.removeFromParent(); light.remove();
+          if (spare.length < 3 || mat === qiKeep.material) spare.push(mat);
+          else mat.dispose();
           const i = waves.indexOf(w); if (i >= 0) waves.splice(i, 1);
         },
       };
@@ -278,7 +304,7 @@ export function createVFX(app, { interaction } = {}) {
           if (d[o + 1] < gy) { d[o + 1] = gy; d[o + 3] *= 0.3; d[o + 5] *= 0.3; d[o + 4] = 0; d[o + 12] *= 0.2; }
         }
       }
-      for (const w of [...waves]) w.update(dt);
+      for (let i = waves.length - 1; i >= 0; i--) waves[i].update(dt);
     },
 
     lateUpdate() {

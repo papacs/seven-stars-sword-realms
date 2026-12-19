@@ -90,11 +90,12 @@ export async function createApp({ canvas }) {
       return { fps: +fps.toFixed(1), ms: +(1000 / Math.max(fps, 1e-3)).toFixed(2), calls: i.render.calls, tris: i.render.triangles, programs: i.programs?.length ?? 0, W: pipeline.W, H: pipeline.H, t: +time.t.toFixed(2) };
     },
     async ready() {
+      // Initialize the complete scene once; construction does not need an animation loop.
+      updateSystems(0, 0);
       // precompile every program before the first visible frame to avoid hitches
       try { await renderer.compileAsync(scene, camera); } catch (e) { console.warn('compileAsync failed', e); }
+      this.progress(.995, '景 · 正在绘制首帧');
       readyFrames = 2;
-      const load = document.getElementById('load');
-      if (load) { load.classList.add('done'); setTimeout(() => load.remove(), 1400); }
     },
   };
 
@@ -120,10 +121,22 @@ export async function createApp({ canvas }) {
 
   // ---- loop ----
   let last = performance.now(), fps = 60, readyFrames = -1;
+  function updateSystems(dt, rawDt) {
+    updateWind(dt);
+    for (const s of systems) s.update?.(dt, time.t, app, rawDt);
+    if (app.controls) app.controls.update();
+    for (const s of systems) s.lateUpdate?.(dt, time.t, app, rawDt);
+    camera.updateMatrixWorld();
+    G.uCamPos.value.copy(camera.position);
+    lamps.update(dt, camera.position);
+  }
   function frame(now) {
     renderer.info.reset();
     const rawDt = Math.min(Math.max((now - last) / 1000, 0), 0.1);
     last = now;
+    // The loader animates in CSS. Do not run partially constructed systems or
+    // compete with asynchronous shader compilation while it covers the scene.
+    if (readyFrames < 0) return;
     fps = fps * 0.95 + (1 / Math.max(rawDt, 1e-4)) * 0.05;
     // time scale easing (slow-mo)
     if (time._scaleLerp > 0) { time.scale += (time._targetScale - time.scale) * Math.min(1, rawDt / time._scaleLerp * 3); }
@@ -134,18 +147,18 @@ export async function createApp({ canvas }) {
     G.uTime.value = time.t;
     G.uRealTime.value = time.real;
     G.uFrame.value++;
-    updateWind(dt);
+    updateSystems(dt, rawDt);
 
-    for (const s of systems) s.update?.(dt, time.t, app, rawDt);
-    if (app.controls) app.controls.update();
-    for (const s of systems) s.lateUpdate?.(dt, time.t, app, rawDt);
-    camera.updateMatrixWorld();
-    G.uCamPos.value.copy(camera.position);
-    lamps.update(dt, camera.position);
+    // The opaque loader covers construction. Drawing a partial world wastes GPU
+    // time and repeatedly rebuilds its large shadows as objects arrive.
+    if (readyFrames >= 0) pipeline.render(scene, camera, rawDt);
 
-    pipeline.render(scene, camera, rawDt);
-
-    if (readyFrames > 0 && --readyFrames === 0) window.__ready = true;
+    if (readyFrames > 0 && --readyFrames === 0) {
+      app.progress(1, '');
+      window.__ready = true;
+      const load = document.getElementById('load');
+      if (load) { load.classList.add('done'); setTimeout(() => load.remove(), 1400); }
+    }
 
     // adaptive resolution: target ~60fps
     if (!perf.locked && readyFrames === 0 && !document.hidden) {

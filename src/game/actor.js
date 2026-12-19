@@ -92,7 +92,7 @@ export class Actor {
     this.frozenPose = false;
     // authored root motion? (warp it) — otherwise the fallback lunge curve is used when a lunge is requested
     const L = this.lunge;
-    L.dist = 0; L.stopAt = null; L.scale = 1; L.requested = false; L.warpEnd = undefined;
+    L.dist = 0; L.stopAt = null; L.scale = 1; L.requested = false; L.warpEnd = undefined; L.pathYaw = null;
     L.authored = false;
     if (typeof this.anim.sampleRoot === 'function') {
       try { this.anim.sampleRoot(name, m.duration, _v); L.authored = _v.lengthSq() > 1e-4; } catch { L.authored = false; }
@@ -117,9 +117,9 @@ export class Actor {
 
   /**
    * Move `dist` metres along world `dir` between clip times t0..t1 (the current clip), stopping `minGap` short of
-   * `stopAt`. With authored root motion the authored path is kept and only rescaled to `dist`.
+   * `stopAt`. An authored path follows the body unless alignPath rotates its net travel onto `dir`.
    */
-  startLunge(dir, dist, t0, t1, stopAt = null, minGap = 0.95) {
+  startLunge(dir, dist, t0, t1, stopAt = null, minGap = 0.95, alignPath = false) {
     const L = this.lunge;
     L.dir.copy(dir).setY(0);
     if (L.dir.lengthSq() < 1e-6) L.dir.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
@@ -130,9 +130,11 @@ export class Actor {
       // authored displacement up to t1 (local, horizontal length)
       this.anim.sampleRoot(this.clip, L.t1, _v);
       const a = Math.hypot(_v.x, _v.z);
-      if (a > 0.05) { L.scale = clamp(dist / a, 0, 3.5); L.warpEnd = L.t1; }
-      else L.authored = false; // nothing authored before t1: use the gameplay curve for this move
-
+      if (a > 0.05) {
+        L.scale = clamp(dist / a, 0, 3.5); L.warpEnd = L.t1;
+        // Keep the take's push-off, glide and braking, even when facing differs from travel.
+        L.pathYaw = alignPath ? yawOf(L.dir.x, L.dir.z) - yawOf(_v.x, _v.z) : null;
+      } else L.authored = false; // nothing authored before t1: use the gameplay curve for this move
     }
   }
 
@@ -165,7 +167,7 @@ export class Actor {
       // authored root delta from the last pose, rotated to world and warped
       const past = L.warpEnd !== undefined && this.clipPrevT > L.warpEnd;
       const k = !L.requested ? 1 : past ? Math.min(1, L.scale) : L.scale;
-      _w.copy(this.rmPending).applyAxisAngle(UP, this.yaw).multiplyScalar(k);
+      _w.copy(this.rmPending).applyAxisAngle(UP, L.pathYaw ?? this.yaw).multiplyScalar(k);
       _w.y = 0;
       if (L.stopAt) {
         const gx = L.stopAt.x - this.pos.x, gz = L.stopAt.z - this.pos.z, gap = Math.hypot(gx, gz);
@@ -260,7 +262,8 @@ export class Actor {
     }
     this.events = out?.events ?? [];
     if (out && this.clip) { this.rmPending.add(out.rootMotion); this.rmYaw += out.rootYaw || 0; }
-    this.ch.group.updateMatrixWorld(true);
+    // Model skins refresh the source rig before retargeting; avoid traversing their old model pose here.
+    if (!this.ch.skin) this.ch.group.updateMatrixWorld(true);
     try { this.ch.update(dt, t); } catch (e) { if (!this._chErr) { console.error('[game] character update failed', e); this._chErr = true; } }
     this.sampleBlade(dt);
     return this.events;

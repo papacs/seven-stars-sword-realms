@@ -175,7 +175,7 @@ export function block(E, t, { ring: withRing = true, broke = false } = {}, p) {
  * band, a saturated low thump, then blood spatter grains. heavy adds a sub drop and bone crunch; kill adds a taiko
  * boom and a ringing blade; execute a long piercing drive. combo (hits in a row) lifts the pitch a little each time.
  */
-export function hit(E, t, { damage = 20, kill = false, heavy = false, combo = 0, execute = false } = {}, p) {
+export function hit(E, t, { damage = 20, kill = false, heavy = false, combo = 0, execute = false, counter = false } = {}, p) {
   const { pan, gain } = place(p);
   const k = Math.min(1.4, 0.55 + damage / 55);
   const cp = 1 + Math.min(combo, 12) * 0.022;
@@ -194,6 +194,12 @@ export function hit(E, t, { damage = 20, kill = false, heavy = false, combo = 0,
   tone(E, t, 150 * cp, { f2: 50, glide: 0.075, peak: 0.95 * k, decay: 0.12, dest: sat });
   const body = noiseBand(E, t, 0.12, { type: 'lowpass', f: 480, buf: E.noise.brown, q: 0.7 });
   body.connect(envGain(E, t, 0.85 * k, 0.002, 0.06)).connect(o);
+  // Let the blade sing above the initial crack. Reserve the answering fifth for a confirmed counter.
+  if (counter || (combo >= 2 && !kill && !heavy)) {
+    const note = counter ? 1174.66 : combo === 2 ? 880 : combo === 3 ? 987.77 : 1174.66;
+    tone(E, t + .012, note, { peak: counter ? .105 : .06, decay: counter ? .26 : .115, dest: o });
+    if (counter) tone(E, t + .05, note * 1.5, { peak: .07, decay: .22, dest: o });
+  }
   // 5 blood spatter
   const grains = heavy || kill ? 9 : 5;
   for (let i = 0; i < grains; i++) {

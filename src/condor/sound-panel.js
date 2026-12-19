@@ -6,8 +6,18 @@ export function createSoundPanel(game, root, { isAllowed, open, close }) {
   let soundOpen = false, previousFocus = null;
   const defaults = { sensitivity: 100, motion: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 100 };
   const controls = { ...defaults };
+  const touch = game.input.touch.enabled;
+  const storageKey = touch ? 'wx.touch-controls.v1' : 'wx.pc-controls.v1';
+  const sensitivity = touch ? '滑动灵敏度' : '鼠标灵敏度';
+  const hold = touch ? '长按「斩」' : '长按左键或 J';
+  const chain = '同一套连招命中两剑后，若真气已满且近处有敌人，自动接剑境。';
+  const holdTip = document.createElement('small');
+  holdTip.className = 'chold-tip';
+  game.hud?.el?.querySelector('.pause .ctl')?.prepend(holdTip);
+  game.easyCombat = true;
   try {
-    const saved = JSON.parse(localStorage.getItem('wx.pc-controls.v1'));
+    const saved = JSON.parse(localStorage.getItem(storageKey));
+    game.easyCombat = saved?.easyCombat !== false;
     for (const key of Object.keys(controls)) if (typeof saved?.[key] === 'number' && Number.isFinite(saved[key])) {
       controls[key] = Math.max(key === 'sensitivity' ? 40 : 0, Math.min(key === 'sensitivity' ? 200 : 100, saved[key]));
     }
@@ -18,24 +28,35 @@ export function createSoundPanel(game, root, { isAllowed, open, close }) {
       <label>兵刃与招式<input data-mix="sfx" type="range" min="0" max="100" aria-label="兵刃与招式"></label>
       <label>风雨环境<input data-mix="amb" type="range" min="0" max="100" aria-label="风雨环境"></label>
       <label class="cvoice"><input data-voices type="checkbox">招式呼喝<small>合成人声，可按喜好开启</small></label>
-      </div><div class="caudiobuttons"><button data-audio="preview">试听</button><button data-audio="mute">静音</button><button data-audio="recover">恢复声音</button></div><p>切换窗口回来后会尝试恢复声音。若仍无声，可点「恢复声音」；M 可快速静音或取消静音。</p></div></div></section>`);
+      </div><div class="caudiobuttons"><button data-audio="preview">试听</button><button data-audio="mute">静音</button><button data-audio="recover">恢复声音</button></div><p>切换窗口回来后会尝试恢复声音。若仍无声，可点「恢复声音」。${touch ? '' : '按 M 可快速切换静音。'}</p></div></div></section>`);
   const sword = game.swordArts?.panel;
   if (sword) $('.cssettings').append(sword);
   $('.csettingstabs').insertAdjacentHTML('beforeend', '<button data-settings="controls" aria-pressed="false">操控设置</button>');
-  $('.caudiopanel .cmwrap').insertAdjacentHTML('beforeend', `<div data-settings-pane="controls" hidden><small class="cdlabel">PC 优先 · 找到顺手的节奏</small>
-    <div class="camixer ccontrolmixer"><label>鼠标灵敏度<span><input data-control="sensitivity" type="range" min="40" max="200" step="5" aria-label="鼠标灵敏度"><output data-control-value="sensitivity"></output></span></label>
+  $('.caudiopanel .cmwrap').insertAdjacentHTML('beforeend', `<div data-settings-pane="controls" hidden><small class="cdlabel">${touch ? '触屏' : '键鼠'} · 视角与战斗</small>
+    <label class="ceasy"><input type="checkbox" data-easy><span><b>轻松连招</b><small>遇敌${hold}追击连剑，松手停止追击。${chain}关闭后恢复经典操作，${hold}蓄力，松手重斩。</small></span></label>
+    <div class="camixer ccontrolmixer"><label>${sensitivity}<span><input data-control="sensitivity" type="range" min="40" max="200" step="5" aria-label="${sensitivity}"><output data-control-value="sensitivity"></output></span></label>
     <label>镜头动效<span><input data-control="motion" type="range" min="0" max="100" step="10" aria-label="镜头动效"><output data-control-value="motion"></output></span></label></div>
     <p>镜头动效调至 0 可关闭战斗震动、受击推拉和冲刺变焦。设置自动保存在本机。</p>
-    <div class="cpchelp"><b>先掌握三招，就能见招拆招</b><p><kbd>左键 / J</kbd> 连按出剑，长按蓄力，松手重斩<br><kbd>右键 / K</kbd> 按住防守，落剑瞬间按下可识破<br><kbd>Space</kbd> 配合 WASD 定向闪避，红色来袭用闪避化解</p><p>精准招架或极限闪避后，趁 1.6 秒破绽接近出剑，命中触发「借势回锋」，额外获得剑意与真气。</p><small>Q / 鼠标中键 锁敌 · B 镜头归位 · 滚轮 调整远近<br>1 / 2 / 3 换剑路 · E 满气剑境 · Shift 疾行 · Esc 暂停</small></div>
+    <div class="cpchelp"><b>先掌握三招，就能见招拆招</b><p>${touch
+      ? '<kbd>斩</kbd> 连点出剑，空场长按蓄力，松手重斩<br><kbd>格</kbd> 按住防守，落剑时点按可识破<br><kbd>闪</kbd> 配合左摇杆定向闪避。按住「斩」或「格」时可直接滑到「闪」'
+      : '<kbd>左键 / J</kbd> 连按出剑，按住 C 蓄力，松手重斩<br><kbd>右键 / K</kbd> 按住防守，落剑瞬间按下可识破<br><kbd>Space</kbd> 配合 WASD 定向闪避，红色来袭用闪避化解'}</p>
+    <p>精准招架或极限闪避后，趁 1.6 秒破绽接近出剑，命中触发「借势回锋」，额外获得剑意与真气。</p>
+    <small>${touch ? '右侧空白处滑动转向 · 点「锁」锁敌<br>在「剑境选择」换剑路 · 满气点「气」释放'
+      : 'Q / 鼠标中键 锁敌 · B 镜头归位 · 滚轮 调整远近<br>1 / 2 / 3 换剑路 · E 满气剑境 · Shift 疾行 · Esc 暂停'}</small></div>
     <div class="caudiobuttons"><button data-control-reset>恢复操控默认值</button></div></div>`);
   function applyControls(save = false) {
-    game.input.sens = .0022 * controls.sensitivity / 100;
+    if (touch) game.input.touch.sensitivity = controls.sensitivity / 100;
+    else game.input.sens = .0022 * controls.sensitivity / 100;
     game.camera.effectScale = controls.motion / 100;
     for (const key of Object.keys(controls)) {
       $(`[data-control="${key}"]`).value = String(controls[key]);
       $(`[data-control-value="${key}"]`).textContent = `${controls[key]}%`;
     }
-    if (save) try { localStorage.setItem('wx.pc-controls.v1', JSON.stringify(controls)); } catch { /* optional */ }
+    $('[data-easy]').checked = game.easyCombat;
+    holdTip.textContent = game.easyCombat
+      ? `轻松连招 · 遇敌${hold}追击，松手停止。${chain}无敌人时长按蓄力。`
+      : `经典操作 · ${hold}蓄力，松手重斩。满气时${touch ? '点「气」' : '按 E'}释放剑境。`;
+    if (save) try { localStorage.setItem(storageKey, JSON.stringify({ ...controls, easyCombat: game.easyCombat })); } catch { /* optional */ }
   }
   applyControls();
   function showPage(name) {
@@ -78,6 +99,7 @@ export function createSoundPanel(game, root, { isAllowed, open, close }) {
     if ($('.cadblevel').textContent !== db) $('.cadblevel').textContent = db;
   }
   root.addEventListener('input', e => {
+    if (e.target.matches('[data-easy]')) { game.easyCombat = e.target.checked; applyControls(true); }
     const control = e.target.dataset.control;
     if (Object.hasOwn(controls, control)) { controls[control] = Number(e.target.value); applyControls(true); }
     if (e.target.matches('[data-volume]')) game.audio?.setVolume(Number(e.target.value) / 100);
@@ -86,7 +108,7 @@ export function createSoundPanel(game, root, { isAllowed, open, close }) {
     updateAudioState();
   });
   root.addEventListener('click', async e => {
-    if (e.target.closest('[data-control-reset]')) { Object.assign(controls, defaults); applyControls(true); }
+    if (e.target.closest('[data-control-reset]')) { Object.assign(controls, defaults); game.easyCombat = true; applyControls(true); }
     const page = e.target.closest('[data-settings]')?.dataset.settings;
     if (page) showPage(page);
     const action = e.target.closest('[data-audio]')?.dataset.audio, audio = game.audio;

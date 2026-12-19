@@ -14,7 +14,7 @@ G.uCamNearFar ??= { value: new THREE.Vector2(0.3, 7000) };
 export const FX_COMMON = /* glsl */`
 #ifndef WX_FX_COMMON
 #define WX_FX_COMMON
-${U('vec2', 'uResolution')}${U('vec4', 'uLamps', '[8]')}${U('vec3', 'uLampC', '[8]')}${U('int', 'uLampN')}
+${U('vec2', 'uSceneResolution')}${U('vec4', 'uLamps', '[8]')}${U('vec3', 'uLampC', '[8]')}${U('int', 'uLampN')}
 ${U('float', 'uLampOn')}${U('vec3', 'uSkyUp')}${U('vec3', 'uAmbK')}${U('float', 'uNight')}${U('float', 'uRain')}
 ${U('float', 'uSunVis')}
 // virtual lamps (same falloff as the lit materials: w / (d² + .35), 30 m cut), as irradiance / π
@@ -44,7 +44,7 @@ export const FX_FRAG = /* glsl */`
 #ifndef WX_FX_FRAG
 #define WX_FX_FRAG
 ${U('sampler2D', 'tSceneCopy')}
-vec2 fx_screenUv() { return gl_FragCoord.xy / uResolution; }
+vec2 fx_screenUv() { return gl_FragCoord.xy / uSceneResolution; }
 float fx_sceneZ(vec2 uv) { float z = texture2D(tSceneCopy, uv).a; return z <= 0.0 ? 1e5 : z; }
 float fx_soft(float viewZ, float range) { return clamp((fx_sceneZ(fx_screenUv()) - viewZ) / range, 0.0, 1.0); }
 #endif

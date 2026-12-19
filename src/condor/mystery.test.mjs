@@ -35,6 +35,21 @@ test('physical clues discover once; the bell cannot be directly collected', () =
   assert.equal(mystery.complete, false);
 });
 
+test('the next discovery follows unread clues, preserves the bell puzzle, and ends when complete', () => {
+  const mystery = new Mystery();
+  assert.equal(mystery.nextClue.id, 'gate');
+  mystery.discover('stele');
+  assert.equal(mystery.nextClue.id, 'gate', 'out-of-order exploration must not lose an unread clue');
+  mystery.discover('gate');
+  assert.equal(mystery.nextClue.id, 'bell');
+  mystery.ringBell();
+  assert.equal(mystery.nextClue.id, 'bell', 'guidance must not solve the bell');
+  mystery.ringBell(); mystery.leaveBell();
+  assert.equal(mystery.nextClue, null);
+  mystery.reset();
+  assert.equal(mystery.nextClue.id, 'gate');
+});
+
 test('two rings followed by silence solves only after reading the stele', () => {
   const mystery = new Mystery();
   for (let attempt = 0; attempt < 2; attempt++) {

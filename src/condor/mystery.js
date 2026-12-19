@@ -42,6 +42,8 @@ export class Mystery {
 
   get complete() { return MYSTERY_CLUES.every(({ id }) => this.discoveries.has(id)); }
 
+  get nextClue() { return MYSTERY_CLUES.find(({ id }) => !this.discoveries.has(id)) ?? null; }
+
   reset() {
     this.discoveries = new Set();
     this.bellRings = 0;
@@ -55,7 +57,7 @@ export function mysteryEnding(mystery, route) {
   const gate = found.has('gate'), stele = found.has('stele'), bell = found.has('bell');
   let answer;
   if (gate && stele && bell) {
-    answer = '门槛旧痕、碑上空星、铃中蜡纸，原是一套留给来人的记号。首领识得的剑路，恰与旧痕相合；藏纸与密令的缺口又能对上。设局人早已备好这一夜，可第七处为何偏偏不肯署名？';
+    answer = '门槛旧痕、碑上空星、铃中蜡纸，拼起来便明白了。首领识得的剑路，恰与旧痕相合；密令又把两条路都算上了。这是布伏兵，不是算命。第七处是谁留的，明日再问；今夜先讨碗热汤。';
   } else if (gate && bell) {
     answer = '铃中记下的“右偏半寸”，与门槛旧痕一丝不差。那人未必见过我，却已照着旧痕学会认剑。是谁把我将走的路，一并写在了纸上？';
   } else if (stele && bell) {
@@ -69,14 +71,14 @@ export function mysteryEnding(mystery, route) {
   } else if (stele) {
     answer = '碑背的“二叩问来路”，不像寻常劝人祈福的话。六点星位之后，为何只剩一个空圈？有人留下了问法，却把答案藏在了别处。';
   } else {
-    answer = '密令写在我到来之前，首领又能道出我的剑路。有人盼我来，也有人盼我拔剑。今夜带路的，究竟是追兵的脚印，还是一封早写好的信？';
+    answer = '密令把两条路都写了，哪头都有人堵着，可算不得未卜先知。信替不了我出剑：人救下了，追兵退了，这一趟不亏。谁安排的，村里还留着线索。';
   }
   return [
     {
       speaker: '郭啸天',
       text: route === 'aid'
-        ? '道长先救了人，那封信却连你会停在灯下都写准了。落款的日子，是昨日。写信的人怎么知道你今夜才到？'
-        : '那封密令的落款，分明是昨日。信里连“来客会追过村门”都写好了。我们抢先一步，竟也在旁人的算计里？',
+        ? '原来密令把灯下、村门都安排了人手。道长先护住伤者，那群人反倒没法拿人逼你。写信再早，也算不准你这一份心。'
+        : '原来村门外的枪手也是预先安排的。道长抢下密令，把他们两头堵路的把戏看穿了。写信的人，怕是没料到这一笔。',
     },
     { speaker: '丘处机', text: answer },
   ];

@@ -319,7 +319,11 @@ export function createHUD(app, opts = {}) {
     }
     if (st === 'paused') {
       pauseFocus = document.activeElement;
-      requestAnimationFrame(() => { if (S.state === 'paused' && !document.body.classList.contains('condor-dialogue')) el.pause.querySelector('button')?.focus(); });
+      requestAnimationFrame(() => {
+        if (S.state !== 'paused' || document.body.classList.contains('condor-dialogue')) return;
+        // A keyboard or pointer selection made before the first frame takes priority.
+        if (!el.pause.contains(document.activeElement)) el.pause.querySelector('button')?.focus();
+      });
     } else if (prev === 'paused') restoreDialogFocus(pauseFocus, app.renderer?.domElement);
     if (st !== 'paused') el.pause.classList.remove('show-ctl');
     if (st === 'playing' && !S.hintShown) { S.hintShown = true; showHint(16); }
@@ -390,7 +394,7 @@ export function createHUD(app, opts = {}) {
     }
   }
   function onTitleClick(ev) {
-    if (S.state !== 'title' || ev.target?.closest?.('.ctitle-realms a')) return;
+    if (S.state !== 'title' || ev.target?.closest?.('.ctitle-realms a, .ctitle-new, .ctitle-confirm')) return;
     emitOnce('ui:start', {}); bus.emit('ui:sfx', { kind: 'seal' });
   }
   addEventListener('click', onScreenClick, true);
@@ -455,7 +459,7 @@ export function createHUD(app, opts = {}) {
   on('player:focus', (p) => { autoplay(); setPlayer({ focus: p.value, focusMax: p.max }); });
   on('player:hurt', (p) => flourish('hurt', p.pos, p.dir));
   on('player:parry', (p) => { if (p.perfect) { S.perfect++; flourish('parry', p.pos); } else flourish('block', p.pos); });
-  on('special', (p) => flourish('special', p.pos, p.dir));
+  on('special', (p) => { if (!p.swordArt) flourish('special', p.pos, p.dir); });
   on('lockon', (p) => setLock(p?.id ?? null));
   on('enemy:spawn', (p) => {
     const e = ensure(p.id);

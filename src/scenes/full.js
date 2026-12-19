@@ -34,8 +34,10 @@ export default async function (app) {
   const BI = LAYOUT.biome, EV = LEVEL.env ?? {};
   app.level = LEVEL;
   if (p.get('skin') !== '0') {
-    const { characterData } = await import('../character/character.js');
-    for (const kind of new Set(['hero', ...LEVEL.waves.flatMap(wave => wave.enemies)])) {
+    const { characterData, prefetchCharacterAssets } = await import('../character/character.js');
+    const kinds = new Set(['hero', ...LEVEL.waves.flatMap(wave => wave.enemies)]);
+    prefetchCharacterAssets(kinds);
+    for (const kind of kinds) {
       characterData(kind, 1, 1).catch(err => console.error('[condor] character prebuild', err));
     }
   }
@@ -43,15 +45,21 @@ export default async function (app) {
   // townsfolk bodies build in the workers while the world loads (world/citizens.js)
   if (BI.citizens) import('../world/citizens.js').then((m) => m.prefetchCitizens?.()).catch(() => {});
 
+  // Start the height workers and ground texture decoding while the sky builds its lighting.
+  // Terrain only needs the final sun direction when it bakes shadows.
   await step(0.05, '天 · sky');
-  const env = await load('environment', '../world/environment.js', 'createEnvironment', app,
-    { mood: p.get('mood') || EV.mood || 'golden', drift: EV.drift ?? true });
-  if (env && EV.u !== undefined && !p.has('mood')) env.setU?.(EV.u, 0);
-  if (env && EV.storm) env.setStorm?.(EV.storm, 0);
-  if (env && EV.exposure) env.exposureMul = EV.exposure;
-
+  const sky = load('environment', '../world/environment.js', 'createEnvironment', app,
+    { mood: p.get('mood') || EV.mood || 'golden', drift: EV.drift ?? true }).then(env => {
+      if (env && EV.u !== undefined && !p.has('mood')) env.setU?.(EV.u, 0);
+      if (env && EV.storm) env.setStorm?.(EV.storm, 0);
+      if (env && EV.exposure) env.exposureMul = EV.exposure;
+      return env;
+    });
+  const ground = load('terrain', '../world/terrain.js', 'createTerrain', app, { sky });
+  const env = await sky;
   await step(0.14, '地 · earth');
-  const terrain = await load('terrain', '../world/terrain.js', 'createTerrain', app);
+  app.pipeline.preparePost();
+  const terrain = await ground;
   await step(0.28, '山 · mountains');
   await load('mountains', '../world/mountains.js', 'createMountains', app);
   await step(0.34, '石 · stone');
@@ -106,8 +114,7 @@ export default async function (app) {
   {
     const { createCharacter } = await import('../character/character.js');
     const skinOff = p.get('skin') === '0';
-    // The GLB bodies stay at full quality. Their hidden procedural backing shares geometry per kind;
-    // the original full-detail fallback remains available with ?skin=0.
+    // The GLB needs only procedural equipment. Build the full fallback body on failure or with ?skin=0.
     chapterFactory = (opts) => createCharacter({ ...opts, seed: skinOff ? opts.seed : 1, backingLod: skinOff ? 0 : 1 });
   }
   const game = await load('game', '../game/game.js', 'createGame', app, { env, terrain, grass, vfx, hud, audio, interaction, createCharacter: chapterFactory });
@@ -140,6 +147,6 @@ export default async function (app) {
     const { createSwordSandbox } = await import('../condor/sandbox.js');
     createSwordSandbox(app, game);
   }
-  app.progress(1, '');
+  await step(.98, '光 · 正在准备光影与剑气');
   await app.ready();
 }

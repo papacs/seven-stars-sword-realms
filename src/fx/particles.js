@@ -23,7 +23,7 @@ void main() {
   side = sl > 1e-3 ? side / sl : normalize(cross(vec3(0.0, 1.0, 0.0), toCam) + vec3(1e-4, 0.0, 0.0));
   vec4 mvc = viewMatrix * vec4(iPos, 1.0);
   float z = max(-mvc.z, 0.05);
-  float px = 2.0 * z / (projectionMatrix[1][1] * uResolution.y);
+  float px = 2.0 * z / (projectionMatrix[1][1] * uSceneResolution.y);
   float w = max(iData.y, px * 0.8);
   vEnergy = iData.y / w;
   float along = w - (L + 2.0 * w) * position.y;
@@ -131,7 +131,7 @@ ${FX_FRAG}
 varying vec2 vQ; varying vec3 vCol, vAtT; varying vec4 vData; varying float vCZ; varying vec2 vCUv;
 void main() {
   // 5-tap manual occlusion against the opaque snapshot (depthTest is off so the halo can wrap edges)
-  vec2 o = vec2(3.0) / uResolution;
+  vec2 o = vec2(3.0) / uSceneResolution;
   float zc = vCZ - 0.12, vis = 0.0;
   vis += step(zc, fx_sceneZ(vCUv));
   vis += step(zc, fx_sceneZ(vCUv + vec2(o.x, 0.0))); vis += step(zc, fx_sceneZ(vCUv - vec2(o.x, 0.0)));

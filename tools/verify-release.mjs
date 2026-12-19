@@ -1,4 +1,4 @@
-// Compare the deployed HTML and every built JS/CSS chunk with the local production build.
+// Compare the deployed HTML, asset routing manifest and every built JS/CSS chunk with the local build.
 import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ const dist = new URL('../dist/', import.meta.url);
 const assets = readdirSync(new URL('assets/', dist), { recursive: true })
   .filter(name => /\.(js|css)$/.test(name)).map(name => `assets/${name.replaceAll('\\', '/')}`).sort();
 assert.ok(assets.some(name => name.endsWith('.js')), 'No built JavaScript found in dist/assets');
-const files = ['index.html', ...assets], hashes = new Array(files.length);
+const files = ['index.html', 'assets/ph/manifest.json', ...assets], hashes = new Array(files.length);
 const stamp = Date.now();
 let next = 0;
 
@@ -25,4 +25,4 @@ await Promise.all(Array.from({ length: Math.min(8, files.length) }, async () => 
   }
 }));
 const hash = createHash('sha256').update(hashes.join('')).digest('hex');
-console.log(`Verified ${base}: ${files.length} files (index.html + ${assets.length} JS/CSS) match; manifest sha256=${hash}`);
+console.log(`Verified ${base}: ${files.length} files (index.html + asset manifest + ${assets.length} JS/CSS) match; manifest sha256=${hash}`);

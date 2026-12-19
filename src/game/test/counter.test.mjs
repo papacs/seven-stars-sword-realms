@@ -39,7 +39,7 @@ test('perfect parry and each precise dodge open one timed counter opportunity', 
   assert.equal(P.riposteTarget, e);
   assert.equal(P.counterSource, 'parry');
   const first = P.counterWindow;
-  P.startDodge(); P.clipT = .1; P.iframes = true;
+  P.startDodge(); P.clipT = .1;
   C.awardEvade(P, e.id);
   assert.equal(P.counterSource, 'evade');
   assert.equal(P.counterWindow, first + 1);
@@ -118,7 +118,7 @@ test('arrow parries and precise arrow dodges share the same counter rules', () =
   C._arrowHits(arrow, P);
   assert.equal(P.counterSource, 'parry');
   assert.equal(P.riposteTarget, e);
-  P.startDodge(); P.clipT = .1; P.iframes = true;
+  P.startDodge(); P.clipT = .1;
   C._arrowHits(arrow, P);
   assert.equal(P.counterSource, 'evade');
   assert.equal(P.riposteTarget, e);

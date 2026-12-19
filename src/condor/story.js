@@ -9,6 +9,16 @@ export const OBJECTIVES = {
   complete: ['序章完成 · 余声未尽', '可继续自由探索。门槛、碑阴与檐下铜铃，或许仍有未读的线索。'],
 };
 
+// The same quest and optional-clue hints point to controls that exist on the active device.
+export function storyHint(text, touch = false) {
+  if (!touch) return text;
+  return text.replace(/按 X\s*/g, '点提示').replaceAll('Q 锁定', '点「锁」锁定')
+    .replaceAll('可用 K 招架', '点「格」招架').replace(/按 K\s*/g, '点「格」').replaceAll('K 招架', '点「格」招架')
+    .replace(/按 Space\s*/g, '点「闪」').replaceAll('Space 闪避', '点「闪」闪避')
+    .replace(/按 J\s*/g, '点「斩」').replace(/按 Esc\s*/g, '点右上角暂停')
+    .replace(/按 E\s*/g, '点「气」');
+}
+
 // A small explicit quest graph prevents out-of-order interactions and duplicate clear events.
 export class CondorQuest {
   constructor() { this.stage = 'meeting'; this.route = null; }

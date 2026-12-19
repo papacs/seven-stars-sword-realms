@@ -33,7 +33,13 @@ const state = () => page.evaluate(() => {
 async function load(query) {
   console.log(`Loading ${query || 'release'}…`);
   await page.goto(`${base}?q=low&harness=1${query}`, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => window.__ready === true && !!window.__full?.game, null, { timeout: 180000 });
+  const progress = setInterval(() => {
+    void page.evaluate(() => ({ stage: document.querySelector('#loadLabel')?.textContent, ready: !!window.__ready }))
+      .then(status => console.log(JSON.stringify(status))).catch(() => {});
+  }, 15000);
+  try {
+    await page.waitForFunction(() => window.__ready === true && !!window.__full?.game, null, { timeout: 300000, polling: 100 });
+  } finally { clearInterval(progress); }
   await page.locator('#load').waitFor({ state: 'detached', timeout: 10000 });
   assert.deepEqual(await page.evaluate(() => window.__integration.failed), []);
   console.log('World and characters ready');
@@ -106,9 +112,11 @@ try {
     await page.waitForFunction(() => window.__full.game.player.state === 'charge');
     await page.waitForFunction(() => window.__full.game.player.chargeT > .8);
     assert.match(await page.locator('.cstance').innerText(), /蓄势已满/);
-    await page.screenshot({ path: '../previews/七星剑境-蓄势反馈.png' });
+    // A full-size screenshot may outlast the remaining charge on a slow machine.
+    const chargedFrame = page.screenshot({ path: '../previews/七星剑境-蓄势反馈.png' });
     await page.keyboard.up('j');
     await page.waitForFunction(() => window.__full.game.player.clip === 'heavy');
+    await chargedFrame;
     await page.waitForFunction(() => window.__full.game.player.state === 'loco');
     await page.keyboard.press('Space');
     await page.locator('.ckeys [data-action="dodge"].active').waitFor();
@@ -234,6 +242,26 @@ try {
     await button('继续').click(); await button('继续').click();
     await page.getByRole('button', { name: /^留在牛家村/ }).click();
     assert.equal((await state()).stage, 'complete');
+    assert.match(await page.locator('.cq h2').innerText(), /0 \/ 3/);
+    await page.waitForFunction(() => document.querySelector('.cguide span').textContent.includes('门槛旧剑痕'));
+    if (route === 'aid') {
+      for (const [travel, next, progress] of [['到旧剑痕附近', '碑阴残句', 1], ['到碑阴附近', '檐下铜铃', 2]]) {
+        await button(travel).click(); await page.keyboard.press('x');
+        await button('继续前行').click();
+        await page.waitForFunction(name => document.querySelector('.cguide span').textContent.includes(name), next);
+        assert.match(await page.locator('.cq h2').innerText(), new RegExp(`${progress} / 3`));
+      }
+      await button('到铜铃附近').click(); await page.keyboard.press('x');
+      await page.getByRole('button', { name: /^轻叩铜铃/ }).click();
+      await page.getByRole('button', { name: /^再叩一下/ }).click();
+      await page.getByRole('button', { name: /^收手听雨/ }).click();
+      await button('继续').click(); await button('继续前行').click();
+      await page.waitForFunction(() => document.querySelector('.cguide').hidden);
+      assert.match(await page.locator('.cq h2').innerText(), /3 \/ 3/);
+      assert.match(await page.locator('.cq p').innerText(), /谜局已破/);
+      await page.screenshot({ path: '../previews/七星剑境-通关异闻完成.png' });
+      checks.push('free-roam ending guides unread relics in order, advances the count, preserves the bell puzzle and clears guidance when all are found');
+    }
     checks.push(`${route}: keyboard route choice, correct enemy count, evidence, return, boss and free-roam ending complete`);
   }
   if (!regressionsOnly) {

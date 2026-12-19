@@ -58,7 +58,7 @@ const MAX_VOICES = 110;      // one-shot voices before low-priority sounds are s
 export function createDirector(E, amb, music, listener, { pathAt = null, voices = true } = {}) {
   const S = {
     state: 'boot', wave: false, boss: false, alive: new Set(), lowHp: false, tele: 0, moveSpeed: 0, lastStep: -9,
-    mood: 'golden', lastWhoosh: -9, lastEnemyStep: -9, lastClash: -9, dead: false,
+    mood: 'golden', lastWhoosh: -9, lastEnemyStep: -9, lastClash: -9, lastHit: -9, lastKill: -9, dead: false,
     voiceAt: new Map(), lastEnemyVoice: -9, lastWhiz: -9, rain: 0, dialogue: false, voices,
   };
   const weather = createWeather(E);   // builds its nodes on the first rain / thunder
@@ -180,8 +180,13 @@ export function createDirector(E, amb, music, listener, { pathAt = null, voices 
         else SFX.block(E, t, { ring: false, broke: !!p.broke }, place(p.pos));
         break;
       case 'enemy:hit': {
-        SFX.hit(E, t, { damage: p.damage ?? 20, kill: !!p.kill, heavy: !!p.heavy, combo: p.combo ?? 0, execute: !!p.execute }, place(p.pos));
-        if (p.kill) E.duck(4, t, 1);
+        // A sweep can touch a whole group in the same frame. Keep one impact and one kill
+        // accent instead of stacking identical bass transients and dozens of noise sources.
+        if (t - S.lastHit >= .035 || (p.kill && t - S.lastKill >= .035) || p.counter || p.execute) {
+          S.lastHit = t;
+          SFX.hit(E, t, p, place(p.pos));
+          if (p.kill) { S.lastKill = t; E.duck(4, t, 1); }
+        }
         const k = p.kind ?? kindOf(p.id);
         if (p.kill) say(p.id, k, 'death', p.pos, { force: true });
         else if (p.heavy || p.result === 'stagger') say(p.id, k, 'pain', p.pos, { force: true });

@@ -19,6 +19,8 @@ import { LAYERS } from '../core/globals.js';
 import { createBakedLayer } from './bakedAnim.js';
 import { GRIP_R } from './ik.js';
 import { retargetMixamo } from './mixamoAnims.js';
+import { getQuality } from '../core/quality.js';
+import { loadGLTF } from '../core/assets.js';
 
 const loader = new GLTFLoader();
 const cache = new Map();
@@ -42,8 +44,30 @@ const CURL = {
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
 const _m = new THREE.Matrix4();
 
+/** Read a source bone after the caller has refreshed the full pose's world matrices. */
+export function posedWorldQuaternion(bone, out) {
+  bone.matrixWorld.decompose(_p, out, _s);
+  return out;
+}
+
+/** Snapshot the torso segment; candidate arm poses do not move these joints. */
+export function sampleSpineSegment(hips, neck, origin, axis) {
+  hips.getWorldPosition(origin);
+  neck.getWorldPosition(axis).sub(origin).normalize();
+}
+
+/** Refresh the animated source; model ancestors are refreshed while retargeting, then its final pose once. */
+export function refreshRetargetSource(ch, inverse) {
+  inverse.copy(ch.group.getWorldQuaternion(_q2)).invert();
+  ch.rig.root.updateMatrixWorld(true);
+}
+
 export function loadGLB(url) {
-  if (!cache.has(url)) cache.set(url, loader.loadAsync(url));
+  if ((globalThis.window?.__app?.quality?.name ?? getQuality()) !== 'high') {
+    if (/(?:^|\/)assets\/models\/(?:hero-tripo|enemy-[a-z]+)\.glb$/.test(url)) url = url.replace(/\.glb$/, '-play.glb.gz');
+    else if (/(?:^|\/)assets\/anims\/mixamo\.glb$/.test(url)) url += '.gz';
+  }
+  if (!cache.has(url)) cache.set(url, loadGLTF(url, loader).catch(error => { cache.delete(url); throw error; }));
   return cache.get(url);
 }
 
@@ -137,7 +161,7 @@ function autoSkin(mesh, W) {
  * @param {object} ch  character from createCharacter()
  * @param {string} url GLB with a Mixamo-named skeleton in a T-pose
  */
-export async function applyModelSkin(ch, url, { map = MIXAMO_MAP, prefix = 'mixamorig:', baked = null, extraAnims = [], mixamo = null } = {}) {
+export async function applyModelSkin(ch, url, { map = MIXAMO_MAP, prefix = 'mixamorig:', baked = null, extraAnims = [], mixamo = null, equipmentOnly = false } = {}) {
   const gltf = await loadGLB(url);
   // clips borrowed from another Tripo export (same Mixamo skeleton): cloned, with the pelvis height rescaled by the two
   // bodies' mean standing hip height ('idle' in both)
@@ -219,7 +243,8 @@ export async function applyModelSkin(ch, url, { map = MIXAMO_MAP, prefix = 'mixa
   // ---- Mixamo mocap (assets/anims/mixamo.glb) retargeted onto this skeleton while it is still at rest (per model) ----
   if (mixamo?.keys?.length) {
     const ck = `${url}|${mixamo.keys.join(',')}`;
-    if (!mxCache.has(ck)) mxCache.set(ck, loadGLB(mixamo.url).then((pack) => retargetMixamo(pack, scene, mb, groupInv, mixamo.keys)));
+    if (!mxCache.has(ck)) mxCache.set(ck, loadGLB(mixamo.url).then((pack) => retargetMixamo(pack, scene, mb, groupInv, mixamo.keys))
+      .catch(error => { mxCache.delete(ck); throw error; }));
     try { animations.push(...await mxCache.get(ck)); } catch (e) { console.warn('[skin] mixamo clips failed', e); }
   }
   const pairs = [];
@@ -284,11 +309,14 @@ export async function applyModelSkin(ch, url, { map = MIXAMO_MAP, prefix = 'mixa
     }
   }
 
-  // ---- hide the procedural body; keep what rides the weapon, scabbard and tassel ----
-  const skelBones = ch.rig.skeleton.bones;
-  const keep = new Set();
-  skelBones.forEach((b, i) => { if (b.name === 'weapon' || b.name === 'offhand' || b.name === 'sheath' || b.name.startsWith('tassel')) keep.add(i); });
-  for (const m of ch.meshes) { if (!filterTriangles(m, keep)) m.visible = false; }
+  // A caller dressing an existing procedural character still needs to hide its body.
+  if (!equipmentOnly) {
+    const keep = new Set();
+    ch.rig.skeleton.bones.forEach((b, i) => { if (b.name === 'weapon' || b.name === 'offhand' || b.name === 'sheath' || b.name.startsWith('tassel')) keep.add(i); });
+    for (const m of ch.meshes) {
+      if (!filterTriangles(m, keep)) { m.visible = false; m.userData.skipPrecompile = true; }
+    }
+  }
 
   const skinned = []; scene.traverse((o) => { if (o.isSkinnedMesh) skinned.push(o); });
   const mHand = mb('RightHand');
@@ -485,6 +513,7 @@ export async function applyModelSkin(ch, url, { map = MIXAMO_MAP, prefix = 'mixa
   const PSI_MAX = 70;
   const _Es = new THREE.Vector3(), _ax2 = new THREE.Vector3(), _hs = new THREE.Vector3(), _hcs = new THREE.Vector3(), _Rp = new THREE.Quaternion();
   const mHips = mb('Hips'), mNeck = mb('Neck'), _hp = new THREE.Vector3(), _np = new THREE.Vector3(), _ep = new THREE.Vector3();
+  let spineSampled = false;
   /** The elbow swivelled by psi (deg) about the shoulder→wrist line → _Es, with the hinge it carries → _hcs. */
   function swivel(psi) {
     _ax2.subVectors(_W, _S).normalize();
@@ -501,13 +530,14 @@ export async function applyModelSkin(ch, url, { map = MIXAMO_MAP, prefix = 'mixa
     let c = wristCost(A, _H1) + 0.01 * (phi * phi + del * del) + 0.006 * psi * psi;
     if (psi && mHips && mNeck) {
       // the elbow stays out of the chest: its horizontal distance from the spine line (hips → neck)
-      mHips.getWorldPosition(_hp); mNeck.getWorldPosition(_np);
-      const ax = _np.sub(_hp).normalize(), d = _ep.subVectors(_Es, _hp); d.addScaledVector(ax, -d.dot(ax));
+      if (!spineSampled) { sampleSpineSegment(mHips, mNeck, _hp, _np); spineSampled = true; }
+      const ax = _np, d = _ep.subVectors(_Es, _hp); d.addScaledVector(ax, -d.dot(ax));
       const inside = 0.17 - d.length(); if (inside > 0) c += 4e4 * inside * inside;
     }
     return c;
   }
   function swordArm(A) {
+    spineSampled = false;   // the search varies the elbow/hand, never the hips or neck
     _B.copy(bladeInHand).applyQuaternion(_Qh);   // the blade as posed
     _Hc.copy(_Qh);
     let bp = A.psi ?? 0, bf = A.phi ?? 0, bd = A.del ?? 0;
@@ -647,12 +677,11 @@ export async function applyModelSkin(ch, url, { map = MIXAMO_MAP, prefix = 'mixa
     /** Copy the rig's pose onto the model (call after the animator, before rendering). */
     baked: layer,
     update(dt = 0) {
-      ch.group.updateMatrixWorld(true);
-      qG.copy(ch.group.getWorldQuaternion(_q2)).invert();
+      refreshRetargetSource(ch, qG);
       if (layer) for (const [b, q, pp] of restLocal) { b.quaternion.copy(q); b.position.copy(pp); }
       for (const p of pairs) {
         // world (group-relative) rotation of the rig bone, carried onto the model bone
-        p.live.getWorldQuaternion(_q).premultiply(qG).multiply(p.off);
+        posedWorldQuaternion(p.live, _q).premultiply(qG).multiply(p.off);
         if (p.wq) p.wq.copy(_q);
         p.bone.parent.getWorldQuaternion(qParent).premultiply(qG);
         p.bone.quaternion.copy(qParent.invert().multiply(_q));

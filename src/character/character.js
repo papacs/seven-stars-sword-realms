@@ -9,8 +9,8 @@
 //   ch.flash(color?, strength?); ch.setVisible(bool); ch.dispose()
 //   extras: ch.resetCloth(), ch.stats (triangles per material), ch.meshes, ch.materials, ch.cloth, ch.kind, ch.seed
 //
-// Pipeline: geometry is built by a small worker pool (humanoidWorker.js → humanoidBuild.js: SDF body, garments,
-// hat, hair, weapon; ~8 SkinnedMeshes, one per material) and cached per (kind, seed). The main thread only makes
+// Pipeline: geometry is built by a small worker pool (humanoidWorker.js → humanoidBuild.js: equipment only when
+// using a GLB skin, full body otherwise) and cached per kind, seed, LOD and build mode. The main thread makes
 // the skeleton (contract bones + cloth-chain bones + the weapon frame), the materials (charmat.js) and the cloth
 // simulation (cloth.js).
 import * as THREE from 'three';
@@ -20,7 +20,7 @@ import { ClothSim, COL, makeSimBone } from './cloth.js';
 import { createCharMaterials, createCharUniforms } from './charmat.js';
 import { windVector } from '../core/wind.js';
 import { G, LAYERS } from '../core/globals.js';
-import { applyModelSkin } from './modelSkin.js';
+import { applyModelSkin, loadGLB } from './modelSkin.js';
 
 /** Authored, rigged GLB skins per kind (Tripo3D model, Mixamo skeleton). `?skin=0` falls back to the procedural body. */
 const MODEL_SKINS = {
@@ -253,31 +253,35 @@ function makePool() {
   }
   return {
     get ok() { return !broken && workers.length > 0; },
-    run(kind, seed, lod = 0) {
+    run(kind, seed, lod, equipmentOnly) {
       return new Promise((resolve, reject) => {
         const id = nextId++;
         pending.set(id, { resolve, reject });
-        workers[rr++ % workers.length].postMessage({ id, kind, seed, lod });
+        workers[rr++ % workers.length].postMessage({ id, kind, seed, lod, equipmentOnly });
       });
     },
   };
 }
 
-async function buildInline(kind, seed, lod = 0) {
+async function buildInline(kind, seed, lod, equipmentOnly) {
   const { buildCharacterData } = await import('./humanoidBuild.js');
-  return buildCharacterData(kind, seed, lod);
+  return buildCharacterData(kind, seed, lod, equipmentOnly);
 }
 
-/** Geometry + rig data for (kind, seed[, lod]), built once. */
-export function characterData(kind, seed, lod = 0) {
-  const key = `${kind}:${seed}:${lod}`;
+function skinFor(kind) {
+  return new URLSearchParams(globalThis.location?.search).get('skin') === '0' ? null : MODEL_SKINS[kind];
+}
+
+/** Prebuild the same geometry as the factory. A failed skin must never reuse an equipment-only build as its fallback. */
+export function characterData(kind, seed, lod = 0, equipmentOnly = !!skinFor(kind)) {
+  const key = `${kind}:${seed}:${lod}:${equipmentOnly}`;
   if (!dataCache.has(key)) {
     const job = (async () => {
       if (!pool && typeof Worker !== 'undefined') pool = makePool();
       if (pool?.ok) {
-        try { return await pool.run(kind, seed, lod); } catch (e) { console.warn('[character] worker build failed, building inline', e); }
+        try { return await pool.run(kind, seed, lod, equipmentOnly); } catch (e) { console.warn('[character] worker build failed, building inline', e); }
       }
-      return buildInline(kind, seed, lod);
+      return buildInline(kind, seed, lod, equipmentOnly);
     })();
     dataCache.set(key, job);
   }
@@ -286,6 +290,22 @@ export function characterData(kind, seed, lod = 0) {
 
 /** Start building characters early (e.g. while the terrain bakes). */
 export function prefetchCharacters(list) { for (const { kind, seed } of list) characterData(kind, seed); }
+
+// Warm the same parsed-GLB cache used by createCharacter while the terrain workers build the world.
+// Restrict requests to this map's cast; a failed warmup stays retryable when the character is needed.
+export function prefetchCharacterAssets(kinds) {
+  const base = import.meta.env?.BASE_URL ?? '/';
+  const params = new URLSearchParams(globalThis.location?.search ?? '');
+  if (params.get('skin') === '0') return Promise.resolve([]);
+  const urls = new Set();
+  for (const kind of kinds) {
+    if (!MODEL_SKINS[kind]) continue;
+    urls.add(MODEL_SKINS[kind]);
+    for (const url of EXTRA_ANIMS[kind] ?? []) urls.add(url);
+    if (params.get('baked') !== '0' && Object.values(BAKED[kind] ?? {}).some(clip => clip.src.startsWith('mx:'))) urls.add(MIXAMO_PACK);
+  }
+  return Promise.allSettled([...urls].map(url => loadGLB(base + url)));
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // factory
@@ -298,8 +318,16 @@ const _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _m = new THREE.Matr
  * @param {{kind?: 'hero'|'bandit'|'bandit_heavy'|'swordmaster', seed?: number}} opts
  */
 export async function createCharacter({ kind = 'hero', seed = 1, backingLod = 0 } = {}) {
-  const [data, matsU] = await Promise.all([characterData(kind, seed, backingLod), (async () => { const U = createCharUniforms(); return { U, M: await createCharMaterials(U) }; })()]);
-  const { U, M } = matsU;
+  return assembleCharacter(kind, seed, backingLod, skinFor(kind));
+}
+
+async function assembleCharacter(kind, seed, backingLod, skinUrl) {
+  const equipmentOnly = !!skinUrl;
+  const U = createCharUniforms();
+  const [data, M] = await Promise.all([
+    characterData(kind, seed, backingLod, equipmentOnly),
+    createCharMaterials(U, equipmentOnly),
+  ]);
   const s = data.scale;
   const rig = createSkeleton(s);
   const B = rig.bones;
@@ -411,8 +439,10 @@ export async function createCharacter({ kind = 'hero', seed = 1, backingLod = 0 
         const far = lod.on ? d2 > 11 * 11 : d2 > 14 * 14;
         if (far !== lod.on) { lod.on = far; for (const m of meshes) m.visible = !far; for (const m of lod.meshes) m.visible = far; }
       }
-      const q = d2 < 25 * 25 ? 1 : d2 < 50 * 50 ? 0.5 : 0;
-      if (q > 0) cloth.step(dt, t, q); else { cloth.reset(); cloth.writeBones(); }
+      if (cloth.n) {
+        const q = d2 < 25 * 25 ? 1 : d2 < 50 * 50 ? 0.5 : 0;
+        if (q > 0) cloth.step(dt, t, q); else { cloth.reset(); cloth.writeBones(); }
+      }
       // material uniforms: ground contact + wind in character space
       U.uContact.value.x = e[13];
       windVector(e[12], e[14], t, _w2);
@@ -468,17 +498,19 @@ export async function createCharacter({ kind = 'hero', seed = 1, backingLod = 0 
       ch.stats.lod1 = d1.stats;
     }).catch((err) => console.warn('[character] LOD build failed', err));
   }
-  const skinUrl = MODEL_SKINS[kind];
-  const skinOff = typeof location !== 'undefined' && new URLSearchParams(location.search).get('skin') === '0';
-  if (skinUrl && !skinOff) {
+  if (skinUrl) {
     const base = import.meta.env?.BASE_URL ?? '/';
     const baked = typeof location !== 'undefined' && new URLSearchParams(location.search).get('baked') === '0' ? null : BAKED[kind];
     // the Mixamo takes this kind's table asks for ('mx:<key>'), retargeted onto its model at load
     // (&mxall=1, dev: every take in the pack, for auditioning with ch.skin.baked.add)
     const mxAll = typeof location !== 'undefined' && new URLSearchParams(location.search).has('mxall');
     const mxKeys = mxAll ? ['*'] : baked ? [...new Set(Object.values(baked).map((e) => e.src).filter((s) => s.startsWith('mx:')).map((s) => s.slice(3)))] : [];
-    try { await applyModelSkin(ch, base + skinUrl, { baked, extraAnims: (EXTRA_ANIMS[kind] ?? []).map((u) => base + u), mixamo: mxKeys.length ? { url: base + MIXAMO_PACK, keys: mxKeys } : null }); }
-    catch (e) { console.warn('[character] model skin failed, keeping the procedural body', e); }
+    try { await applyModelSkin(ch, base + skinUrl, { equipmentOnly, baked, extraAnims: (EXTRA_ANIMS[kind] ?? []).map((u) => base + u), mixamo: mxKeys.length ? { url: base + MIXAMO_PACK, keys: mxKeys } : null }); }
+    catch (e) {
+      console.warn('[character] model skin failed, building the procedural body', e);
+      ch.dispose();
+      return assembleCharacter(kind, seed, backingLod, null);
+    }
   }
   return ch;
 }
