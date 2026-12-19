@@ -44,10 +44,13 @@
   #load .tips div { grid-area:1/1; opacity:0 }
   #load .tips div:first-child { opacity:1 }
   #load .tips b { color:var(--gold); margin-right:20px; font-weight:400; letter-spacing:4px }
-  #load button { display:none }
+  #load .wait { position:absolute; top:100%; left:0; right:0; display:flex; align-items:center; gap:10px; font-size:13px; color:#d7ded3; font-variant-numeric:tabular-nums }
+  #load button, #load:is(.failed,.done) .wait span, #load.done .wait { display:none }
   #load.failed .meter { overflow-wrap:anywhere; max-height:28vh; overflow:auto; pointer-events:auto; color:#f1c4af; letter-spacing:0 }
   #load.failed :is(.percent,.line,.tips), #load.failed .meter::before { display:none }
-  #load.failed button { display:block; pointer-events:auto; cursor:pointer; margin-top:15px; font:inherit; color:var(--gold); background:#0b2027; border:1px solid #c6aa75; padding:8px 22px }
+  #load.failed .wait { position:static; margin-top:15px }
+  #load:is(.failed,.retry) button { flex:none; display:block; pointer-events:auto; cursor:pointer; font:inherit; color:var(--gold); background:#0b2027; border:1px solid #c6aa75; padding:8px 14px }
+  #load.retry button { margin-left:auto }
   @media (max-width:940px), (max-height:520px) {
     #load { --left:max(6vw,env(safe-area-inset-left)) }
     #load .wrap { width:45vw }
@@ -55,6 +58,8 @@
     #load .tips { font-size:12px; letter-spacing:1px }
   }
   @media (max-height:520px) {
+    #load .wait { font-size:11px; gap:6px }
+    #load.retry button { padding:6px 10px }
     #load .seal { top:max(5%,env(safe-area-inset-top)); font-size:10px }
     #load .seal b { font-size:14px }
     #load .chart { width:min(40vw,58vh); top:9%; right:10% }
@@ -131,7 +136,7 @@
       <path stroke="#decb974f" d="M2 9H358"/>
       <path id="stroke" class="stroke" pathLength="1" d="M2 9H358"/>
     </svg>
-    <button type="button" onclick="location.reload()">重新载入</button>
+    <div class="wait"><span></span><button type="button" onclick="location.reload()">重新载入</button></div>
   </div>
   <div class="tips"></div>
 </div>
@@ -148,9 +153,31 @@
       ['剑境', easy ? '同一套连招命中两剑后，若真气已满且近处有敌人，自动接剑境。' : `真气满时，${touch ? '点「气」' : '按 E'}释放剑境。集齐七星可触发北斗合一。`],
     ];
     document.querySelector('#load .tips').innerHTML = tips.map(([title, tip]) => `<div><b>${title}</b>${tip}</div>`).join('');
+    // The meter reports scene milestones, never estimated download bytes. A slow stage
+    // gets its own real clock even when the network hasn't delivered another asset.
+    const phases = { 天:'天空', 地:'地形贴图', 山:'远山', 石:'山石模型', 风:'风场', 草:'草地', 花:'花草',
+      竹:'竹林', 树:'树木', 街:'街巷', 尘:'天气特效', 声:'声音资源', 剑:'人物与动作', 村:'故事与镜头', 光:'光影与剑气', 景:'首帧画面' };
+    let stageAt = performance.now(), phase = '游戏资源', lastProgress = 0;
+    const waiting = setInterval(() => {
+      const load = document.getElementById('load');
+      if (!load || load.matches('.failed,.done')) return clearInterval(waiting);
+      const seconds = Math.floor((performance.now() - stageAt) / 1000);
+      if (seconds < 10) return;
+      const status = navigator.onLine === false ? '网络已断开' : '正在准备' + phase;
+      load.querySelector('.wait span').textContent = `${status} · 已等待 ${seconds} 秒`;
+      if (seconds >= 45) load.classList.add('retry');
+    }, 1000);
     window.__load = (p, label) => {
       const stroke = document.getElementById('stroke'); if (!stroke) return;
       p = Math.max(0, Math.min(1, p));
+      if (p === 1) clearInterval(waiting);
+      if (p > lastProgress) {
+        lastProgress = p;
+        stageAt = performance.now();
+        phase = phases[label?.[0]] || (p < .1 ? '游戏资源' : '场景');
+        document.querySelector('#load .wait span').textContent = '';
+        document.getElementById('load').classList.remove('retry');
+      }
       const percent = Math.floor(p * 100);
       stroke.style.strokeDashoffset = String(1 - Math.max(.015, p));
       stroke.parentElement.setAttribute('aria-valuenow', percent);

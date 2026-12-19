@@ -20,7 +20,7 @@ import { LAYERS } from '../core/globals.js';
 import { addShaderHook, patchMaterial } from '../core/atmosphere.js';
 import { mulberry32 } from '../core/noise.js';
 import { GROUND_GLSL } from './ground-glsl.js';
-import { rockPlan } from './rocks-plan.js';
+import { HERO_MODELS, rockPlan } from './rocks-plan.js';
 import { heightAt, normalInto } from './terrain-field.js';
 import { simplify, prepGeometry } from './rocks-lod.js';
 
@@ -101,6 +101,7 @@ function makeMaterial(src, id) {
   const k = lt / Math.max(lm, 1e-3);
   _c.setRGB(ROCK_TARGET.r / Math.max(mean.r, 1e-3), ROCK_TARGET.g / Math.max(mean.g, 1e-3), ROCK_TARGET.b / Math.max(mean.b, 1e-3));
   mat.color.setRGB(k + (_c.r - k) * 0.65, k + (_c.g - k) * 0.65, k + (_c.b - k) * 0.65);
+  if (!img) mat.color.copy(ROCK_TARGET);
   mat.userData.meanAlbedo = mean;
   const uRkLichen = { value: new THREE.Vector4(id.startsWith('rock_moss') ? 0.45 : 0.8, 0.85, 0.32, 0.5) };
   mat.userData.uRkLichen = uRkLichen;
@@ -116,8 +117,15 @@ function makeMaterial(src, id) {
 
 // ------------------------------------------------------------------------------------------------ prototypes
 /** Load a scan and split it into centred pieces (xz centre at 0, bottom at y = 0) with 3 LOD geometries each. */
-async function loadPrototype(id) {
-  const root = await loadModel(id);
+async function loadPrototype(id, timeoutMs) {
+  let timer, root;
+  try {
+    root = await Promise.race([
+      loadModel(id),
+      new Promise(resolve => { timer = setTimeout(() => resolve(null), timeoutMs); }),
+    ]);
+  } finally { clearTimeout(timer); }
+  if (!root) return null;
   root.updateMatrixWorld(true);
   const pieces = [];
   let material = null;
@@ -134,18 +142,53 @@ async function loadPrototype(id) {
     const size = new THREE.Vector3(); g.boundingBox.getSize(size);
     pieces.push({ name: o.name, geo: g, size, bbox: g.boundingBox.clone() });
   });
-  return { id, pieces, material, debris: DEBRIS_IDS.has(id) };
+  return pieces.length && material ? { id, pieces, material, debris: DEBRIS_IDS.has(id) } : null;
+}
+
+// Offline rock variants follow the scan plan, including piece indices, burial,
+// terrain contact shading, per-instance tint and the original collider radii.
+function localPrototype(id) {
+  const debris = DEBRIS_IDS.has(id);
+  const count = HERO_MODELS.find(m => m.model === id)?.pieces ?? 1;
+  const seed = [...id].reduce((h, c) => Math.imul(h, 31) + c.charCodeAt(0), 777);
+  const rng = mulberry32(seed);
+  const pieces = Array.from({ length: count }, () => {
+    const geo = new THREE.SphereGeometry(1, debris ? 10 : 28, debris ? 6 : 18);
+    const p = geo.attributes.position;
+    const phase = rng() * 6.28, slope = rng() * .44 - .22;
+    const h = debris ? .42 : .56 + rng() * .32;
+    const depth = id === 'rock_face_01' ? .42 : .68 + rng() * .28;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      // Fracture planes with a broken, weathered edge.
+      const plane = Math.max(.82, Math.abs(x + .23 * z), Math.abs(y + slope * x), Math.abs(z - .3 * y));
+      const r = (.92 + .075 * Math.sin(4 * x + 3 * y + phase) * Math.cos(5 * z - phase)
+        + .035 * Math.sin(11 * y + 9 * z + phase)) / plane;
+      p.setXYZ(i, x * r, y * r * h, z * r * depth);
+    }
+    geo.computeVertexNormals();
+    geo.computeBoundingBox();
+    const center = geo.boundingBox.getCenter(new THREE.Vector3());
+    geo.translate(-center.x, -geo.boundingBox.min.y, -center.z);
+    return { geo, size: geo.boundingBox.getSize(new THREE.Vector3()) };
+  });
+  return { id, pieces, debris, material: new THREE.MeshStandardMaterial({ roughness: .93 }) };
 }
 
 // ------------------------------------------------------------------------------------------------ build
-export async function createRocks(app, { lod = 1 } = {}) {
+export async function createRocks(app, { lod = 1, scanTimeoutMs = 5000 } = {}) {
   const t0 = performance.now();
   const plan = rockPlan();
   const ids = [...new Set(plan.map((r) => r.model))];
-  const protos = new Map();
-  await Promise.all(ids.map(async (id) => {
-    try { protos.set(id, await loadPrototype(id)); } catch (err) { console.warn('[rocks] model failed', id, err); }
-  }));
+  const scans = app.quality?.name === 'high';
+  const protos = new Map(await Promise.all(ids.map(async id => {
+    let scan;
+    if (scans) {
+      try { scan = await loadPrototype(id, scanTimeoutMs); }
+      catch (err) { console.warn('[rocks] using local geometry', id, err); }
+    }
+    return [id, scan ?? localPrototype(id)];
+  })));
 
   const tLoad = performance.now() - t0;
   // one BatchedMesh per scan

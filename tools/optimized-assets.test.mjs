@@ -3,12 +3,32 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
+import { FLOW_TEXTURES } from '../src/core/flow-textures.js';
 
 const publicRoot = new URL('../public/', import.meta.url);
 const read = path => readFileSync(new URL(path, publicRoot));
 const hash = data => createHash('sha256').update(data).digest('hex');
 const report = JSON.parse(readFileSync(new URL('./asset-optimization.json', import.meta.url)));
 const manifest = JSON.parse(read('assets/ph/manifest.json'));
+test('flow preset includes the complete 512px runtime set within a four MiB texture budget', () => {
+  let total = 0;
+  for (const [id, entry] of Object.entries(manifest.textures)) {
+    for (const key of ['diffuse','normal','arm']) {
+      if (!entry[key] || (key === 'arm' && ['brown_leather','rough_linen'].includes(id))) continue;
+      const path = FLOW_TEXTURES[id][key], bytes = read(path);
+      assert.equal(bytes.toString('ascii',8,12),'WEBP');
+      assert.ok(path.includes(hash(bytes).slice(0,10)));
+      const format = bytes.toString('ascii',12,16);
+      assert.ok(format === 'VP8X' || format === 'VP8 ');
+      const dimensions = format === 'VP8X'
+        ? [1 + bytes.readUIntLE(24,3), 1 + bytes.readUIntLE(27,3)]
+        : [bytes.readUInt16LE(26) & 16383, bytes.readUInt16LE(28) & 16383];
+      assert.deepEqual(dimensions,[512,512]);
+      total += bytes.length;
+    }
+  }
+  assert.ok(total > 0 && total < 4 * 1024 * 1024);
+});
 function glb(data) {
   assert.equal(data.toString('ascii', 0, 4), 'glTF');
   assert.equal(data.readUInt32LE(4), 2);

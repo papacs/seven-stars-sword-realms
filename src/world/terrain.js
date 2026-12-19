@@ -116,7 +116,8 @@ export async function createTerrain(app, opts = {}) {
   const t0 = performance.now();
   const timings = {};
   // start decoding the ground texture sets right away (overlaps the CPU bake)
-  const setsP = bakeGroundSets({ size: opts.texSize || 1024 }).catch((err) => { console.error('[terrain] ground sets failed', err); return null; });
+  const size = opts.texSize || (app.quality?.name === 'low' ? 512 : 1024);
+  const setsP = bakeGroundSets({ size }).catch((err) => { console.error('[terrain] ground sets failed', err); return null; });
 
   // Cache only deterministic map data. Rebuild live colliders, geometry, textures,
   // lighting and shadows on every visit, with the current quality and weather.

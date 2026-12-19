@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { getQuality } from './quality.js';
+import { FLOW_TEXTURES } from './flow-textures.js';
 
 const BASE = import.meta.env?.BASE_URL ?? '/';
 let manifest = null;
@@ -41,7 +42,12 @@ export async function loadManifest() {
     const response = await fetch(`${BASE}assets/ph/manifest.json`);
     if (!response.ok) throw new Error(`asset manifest request failed (${response.status})`);
     const data = await response.json();
-    if ((globalThis.window?.__app?.quality?.name ?? getQuality()) === 'high') {
+    const preset = globalThis.window?.__app?.quality?.name ?? getQuality();
+    if (preset === 'low') {
+      for (const [id, entry] of Object.entries(data.textures ?? {})) {
+        if (entry.normal && entry.arm && FLOW_TEXTURES[id]) Object.assign(entry, FLOW_TEXTURES[id]);
+      }
+    } else if (preset === 'high') {
       for (const entry of Object.values(data.textures ?? {})) {
         if (entry.source) Object.assign(entry, entry.source);
         delete entry.packed;

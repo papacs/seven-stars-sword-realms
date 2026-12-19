@@ -4,6 +4,28 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import * as THREE from 'three';
 import { prepGeometry, simplify } from './rocks-lod.js';
+import { createRocks } from './rocks.js';
+import { rockPlan } from './rocks-plan.js';
+import { buildAxis, setGrid } from './terrain-field.js';
+
+test('offline presets and stalled high-quality scans retain every planned rock and collider', async t => {
+  const xs = buildAxis();
+  setGrid(xs, new Float32Array(xs.length ** 2));
+  const plan = rockPlan(), requests = [];
+  t.mock.method(globalThis, 'fetch', url => { requests.push(url); return new Promise(() => {}); });
+  for (const name of ['low', 'med', 'high']) {
+    const app = { quality: { name }, world: { colliders: [] }, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), add() {} };
+    const rocks = await createRocks(app, { scanTimeoutMs: 10 });
+    assert.equal(requests.length > 0, name === 'high');
+    assert.equal(rocks.instances.length, plan.length);
+    assert.deepEqual(app.world.colliders, plan.filter(r => r.collide).map(({ x, z, r }) => ({ x, z, r: r * 1.05 })));
+    for (const m of rocks.meshes) {
+      assert.ok(m.geometry.index.count > 0);
+      assert.ok(m.geometry.attributes.position.array.every(Number.isFinite));
+      m.dispose(); m.material.dispose();
+    }
+  }
+});
 
 // Captured from the original complete-clustering bisection, before the counting optimization.
 const REFERENCE = {
